@@ -6,8 +6,8 @@ use crate::models::Language;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnalyzeInput {
-    /// Staged, downscaled photo (see `images::stage_photo`).
-    pub photo_path: String,
+    /// Staged, downscaled photos of one part (see `images::stage_photo`); the first is the job's thumbnail.
+    pub photo_paths: Vec<String>,
     pub model: String,
 }
 

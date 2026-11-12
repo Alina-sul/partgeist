@@ -69,7 +69,10 @@ export const askCatalogue = (question: string) => invoke<Job>("ask_catalogue", {
 // --- photos & identification ---------------------------------------------------------------
 /** Stages a downscaled copy for identification; the photo itself is never kept. */
 export const importPhoto = (path: string) => invoke<string>("import_photo", { path });
-export const startAnalysis = (photoPath: string) => invoke<Job>("start_analysis", { photoPath });
+/** One identification for one part from one or more staged photos. */
+export const startAnalysis = (photoPaths: string[]) =>
+  invoke<Job>("start_analysis", { photoPaths });
+export const discardPhoto = (path: string) => invoke<void>("discard_photo", { path });
 /** Ask Claude to (re)draw the item's SVG blueprint. */
 export const requestSketch = (itemId: string) => invoke<Job>("request_sketch", { itemId });
 /** Translate the item into the current UI language; null when there is nothing to do. */
@@ -101,6 +104,7 @@ export const setBuildStatus = (id: string, status: BuildStatus) =>
 export const getJob = (id: string) => invoke<Job>("get_job", { id });
 export const recentJobs = (limit = 20) => invoke<Job[]>("recent_jobs", { limit });
 export const retryJob = (id: string) => invoke<Job>("retry_job", { id });
+export const cancelJob = (id: string) => invoke<Job>("cancel_job", { id });
 export const usageTotals = () => invoke<UsageTotals>("usage_totals");
 export const getSettings = () => invoke<Settings>("get_settings");
 export const saveSettings = (settings: Settings) => invoke<Settings>("save_settings", { settings });

@@ -15,11 +15,11 @@
 
   interface Props {
     jobId: string;
-    photoPath: string;
+    photoPaths: string[];
     proposal: AnalysisProposal;
     ondone: (item: Item | null) => void;
   }
-  let { jobId, photoPath, proposal, ondone }: Props = $props();
+  let { jobId, photoPaths, proposal, ondone }: Props = $props();
 
   // Editable copy of Claude's proposal; the proposal itself never changes after the job ends.
   const p = untrack(() => proposal);
@@ -101,9 +101,14 @@
 <article class="card review">
   <div class="images">
     <div class="photo">
-      <img src={fileUrl(photoPath)} alt="" />
+      <img src={fileUrl(photoPaths[0] ?? "")} alt="" />
       <Swatch {color} />
     </div>
+    {#if photoPaths.length > 1}
+      <div class="more">
+        {#each photoPaths.slice(1) as p (p)}<img class="thumb" src={fileUrl(p)} alt="" />{/each}
+      </div>
+    {/if}
     <span class="label">{t("review.photoNote")}</span>
   </div>
 
@@ -216,6 +221,18 @@
     object-fit: contain;
     border: var(--border-soft);
     border-radius: var(--radius);
+    background: #fff;
+  }
+  .more {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .thumb {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    border: var(--border-soft);
     background: #fff;
   }
   .form {

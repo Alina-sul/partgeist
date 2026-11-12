@@ -167,6 +167,16 @@ impl Db {
         Ok(())
     }
 
+    /// Marks a queued or running job as cancelled by the user; done/failed jobs are left alone.
+    pub fn mark_job_cancelled(&self, id: &str) -> Result<()> {
+        self.conn().execute(
+            "UPDATE jobs SET status = 'failed', error = 'cancelled', pid = NULL, updated_at = ?2
+                WHERE id = ?1 AND status IN ('queued', 'running')",
+            params![id, now()],
+        )?;
+        Ok(())
+    }
+
     /// Re-queue a failed job (e.g. after fixing the `claude` path).
     pub fn requeue_job(&self, id: &str) -> Result<Job> {
         self.conn().execute(

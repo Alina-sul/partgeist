@@ -25,7 +25,7 @@ cd apps/desktop && pnpm -s check && pnpm -s format:check     # svelte-check + pr
 cd apps/desktop && pnpm -s gen:types                          # after changing crates/core/src/models.rs
 cd apps/desktop && pnpm tauri dev                             # run the app
 cd apps/desktop && pnpm tauri build                           # .app + .dmg in src-tauri/target/release/bundle
-cargo run -q -p partgeist -- --data-dir /tmp/pg analyze photo.jpg --save   # identify (+ save + blueprint), no GUI
+cargo run -q -p partgeist -- --data-dir /tmp/pg analyze front.jpg back.jpg --save   # identify from 1+ photos (+ save + blueprint)
 cargo run -q -p partgeist -- --data-dir /tmp/pg sketch <item-id>            # redraw an item's blueprint
 cargo run -q -p partgeist -- --data-dir /tmp/pg translate <item-id>         # translate into the settings language
 cargo run -q -p partgeist -- --data-dir /tmp/pg rewrite <item-id>           # rewrite in the beginner style ([[term]] markers)

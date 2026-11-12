@@ -7,6 +7,7 @@ mod ingest;
 mod inputs;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::process::Child;
 use std::sync::Arc;
 use std::thread;
@@ -105,6 +106,15 @@ impl Worker {
             Ok(r) => r,
             Err(_) => return true,
         };
+        if row.job.status != JobStatus::Running {
+            // Cancelled from outside while we were watching it: reap and forget.
+            if let Some(mut child) = self.children.remove(&job.id) {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            self.streamed.remove(&job.id);
+            return true;
+        }
         if self.still_running(&job.id, row.pid) {
             return false;
         }
@@ -196,7 +206,7 @@ impl Worker {
             max_turns,
             resume_session: None,
             persist_session: false,
-            image: None,
+            images: Vec::new(),
             stream: false,
         }
     }
@@ -205,13 +215,13 @@ impl Worker {
         let categories = self.db.list_categories()?;
         let existing = self.db.list_item_summaries(DEDUP_CATALOG_CAP)?;
         let mut call = Self::one_shot(
-            claude::analysis_prompt(&categories, &existing),
+            claude::analysis_prompt(&categories, &existing, input.photo_paths.len()),
             with_language(&claude::analysis_system_prompt(), lang),
             input.model,
             ANALYZE_MAX_TURNS,
         );
         call.json_schema = Some(claude::analysis_schema());
-        call.image = Some(input.photo_path.into());
+        call.images = input.photo_paths.iter().map(PathBuf::from).collect();
         Ok(call)
     }
 
@@ -229,7 +239,7 @@ impl Worker {
             max_turns: CHAT_MAX_TURNS,
             resume_session: self.db.chat_session(&item.id)?,
             persist_session: true,
-            image: None,
+            images: Vec::new(),
             stream: true,
         })
     }

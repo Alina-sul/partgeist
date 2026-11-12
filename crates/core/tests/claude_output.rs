@@ -91,7 +91,7 @@ fn analysis_prompt_is_compact_and_lists_catalogue() {
         color: None,
         excerpt: String::new(),
     }];
-    let p = analysis_prompt(&cats, &existing);
+    let p = analysis_prompt(&cats, &existing, 1);
     assert!(p.contains("- Electronics > Resistors"));
     assert!(p.contains("item-1 | 10 kΩ resistor | -"));
     assert!(p.len() < 600, "prompt should stay small: {}", p.len());

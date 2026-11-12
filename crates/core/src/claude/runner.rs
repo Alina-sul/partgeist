@@ -28,15 +28,15 @@ pub struct ClaudeCall {
     pub resume_session: Option<String>,
     /// Keep the session on disk so it can be resumed later (chat). Analyses do not need it.
     pub persist_session: bool,
-    /// Photo sent as an image content block (no Read tool round-trip).
-    pub image: Option<PathBuf>,
+    /// Photos sent as image content blocks (no Read tool round-trip).
+    pub images: Vec<PathBuf>,
     /// Emit `stream-json` so partial text can be shown while Claude writes.
     pub stream: bool,
 }
 
 impl ClaudeCall {
     fn uses_stream_json(&self) -> bool {
-        self.stream || self.image.is_some()
+        self.stream || !self.images.is_empty()
     }
 
     fn args(&self) -> Vec<String> {
@@ -59,7 +59,7 @@ impl ClaudeCall {
         } else {
             a.extend(["--output-format".into(), "json".into()]);
         }
-        if self.image.is_some() {
+        if !self.images.is_empty() {
             a.extend(["--input-format".into(), "stream-json".into()]);
         }
         match self.tools {
@@ -86,28 +86,26 @@ impl ClaudeCall {
         a
     }
 
-    /// What goes on stdin: the bare prompt, or one stream-json user message carrying the image.
+    /// What goes on stdin: the bare prompt, or one stream-json user message carrying the photos.
     fn stdin_payload(&self) -> Result<String> {
-        let Some(image) = &self.image else {
+        if self.images.is_empty() {
             return Ok(self.prompt.clone());
-        };
-        let bytes = std::fs::read(image)?;
-        let media_type =
-            match image.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
-                Some("png") => "image/png",
-                Some("webp") => "image/webp",
-                _ => "image/jpeg",
-            };
-        let message = serde_json::json!({
-            "type": "user",
-            "message": {
-                "role": "user",
-                "content": [
-                    {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": base64(&bytes)}},
-                    {"type": "text", "text": self.prompt}
-                ]
-            }
-        });
+        }
+        let mut content = Vec::with_capacity(self.images.len() + 1);
+        for image in &self.images {
+            let bytes = std::fs::read(image)?;
+            let media_type =
+                match image.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
+                    Some("png") => "image/png",
+                    Some("webp") => "image/webp",
+                    _ => "image/jpeg",
+                };
+            content.push(serde_json::json!(
+                {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": base64(&bytes)}}
+            ));
+        }
+        content.push(serde_json::json!({"type": "text", "text": self.prompt}));
+        let message = serde_json::json!({"type": "user", "message": {"role": "user", "content": content}});
         Ok(format!("{message}\n"))
     }
 }
@@ -189,6 +187,13 @@ pub fn spawn_detached(bin: &Path, call: &ClaudeCall, job_dir: &Path) -> Result<C
 /// True if a process with this pid still exists. Only meaningful for processes we did not
 /// spawn in this app lifetime (otherwise a finished child shows up as a zombie and reads as
 /// alive); for our own children use `Child::try_wait`.
+/// Terminates a job's whole process group (claude plus anything it spawned).
+pub fn kill_group(pid: i64) {
+    unsafe {
+        libc::kill(-(pid as libc::pid_t), libc::SIGTERM);
+    }
+}
+
 pub fn pid_alive(pid: i64) -> bool {
     // SAFETY: kill with signal 0 only checks for existence; it sends nothing.
     unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }

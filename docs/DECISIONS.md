@@ -2,6 +2,22 @@
 
 Short log of choices that are not obvious from the code. Newest first.
 
+## 2026-11-13 — Several photos per identification
+Alina wanted to add more views of one part (back side, markings) so Claude has more to go on.
+Dropped photos now wait in a tray on the Add page; "identify as one part" sends them all as
+image blocks in one `analyze` job (`AnalyzeInput.photo_paths`), "one part per photo" keeps the
+old behaviour. `jobs.photo_path` stays the first photo (the thumbnail); every staged photo is
+deleted on resolve. No per-item photo storage: photos are still never kept.
+
+## 2026-11-13 — Jobs can be stopped; every error offers try again / dismiss
+`cancel_job` kills the `claude` process group (`setsid` child) and marks the row failed with
+error `cancelled`; the worker reaps a child whose row is no longer `running` without ingesting.
+Chat shows a stop button while Claude writes; a failed answer offers "try again" (requeues the
+same job). Item-page job errors (rewrite, translation) and failed identifications offer try
+again and dismiss/discard, so no error is ever stuck on screen. The hover-to-ask question is
+sent once per seed under `untrack`: sending it inside a tracked effect re-fired on every job
+update and looped the chat.
+
 ## 2026-11-13 — Item text is beginner prose with `[[term]]` markers
 Alina found the first descriptions dense. One shared `STYLE_RULE` (appended to the analysis
 and rewrite system prompts, honoured by the translation prompt) asks for short paragraphs,
