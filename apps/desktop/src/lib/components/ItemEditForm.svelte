@@ -1,7 +1,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { t } from "$lib/i18n/index.svelte";
+
   import type { Item, ItemDraft } from "$lib/types";
   import CategorySelect from "./CategorySelect.svelte";
+  import ColorField from "./ColorField.svelte";
 
   interface Props {
     item: Item;
@@ -18,6 +21,7 @@
   let description = $state(initial.description);
   let usedFor = $state(initial.usedFor ?? "");
   let count = $state(initial.count);
+  let color = $state<string | null>(initial.color);
 
   function submit(e: Event) {
     e.preventDefault();
@@ -28,23 +32,29 @@
       description: description.trim(),
       usedFor: usedFor.trim() || null,
       count: Math.max(0, Math.round(count)),
+      color,
     });
   }
 </script>
 
 <form class="form" onsubmit={submit}>
   <label class="field"
-    ><span class="label">Title</span><input class="input" bind:value={title} required /></label
+    ><span class="label">{t("field.title")}</span><input
+      class="input"
+      dir="auto"
+      bind:value={title}
+      required
+    /></label
   >
   <div class="two">
     <label class="field"
-      ><span class="label">Part number</span><input
+      ><span class="label">{t("field.partNumber")}</span><input
         class="input mono"
         bind:value={partNumber}
       /></label
     >
     <label class="field"
-      ><span class="label">Count</span><input
+      ><span class="label">{t("field.count")}</span><input
         class="input mono"
         type="number"
         min="0"
@@ -53,19 +63,27 @@
     >
   </div>
   <label class="field"
-    ><span class="label">Category</span><CategorySelect bind:value={categoryId} /></label
+    ><span class="label">{t("field.category")}</span><CategorySelect
+      bind:value={categoryId}
+    /></label
   >
   <label class="field"
-    ><span class="label">What it is</span><textarea class="textarea" bind:value={description}
+    ><span class="label">{t("field.whatItIs")}</span><textarea
+      class="textarea"
+      dir="auto"
+      bind:value={description}
     ></textarea></label
   >
   <label class="field">
-    <span class="label">Used for <span class="muted">(leave empty if self-explanatory)</span></span>
-    <textarea class="textarea" bind:value={usedFor}></textarea>
+    <span class="label"
+      >{t("field.usedFor")} <span class="muted">{t("field.usedForHint")}</span></span
+    >
+    <textarea class="textarea" dir="auto" bind:value={usedFor}></textarea>
   </label>
+  <ColorField bind:value={color} />
   <div class="row">
-    <button class="btn btn-primary" type="submit">Save changes</button>
-    <button class="btn btn-quiet" type="button" onclick={oncancel}>Cancel · esc</button>
+    <button class="btn btn-primary" type="submit">{t("form.saveChanges")}</button>
+    <button class="btn btn-quiet" type="button" onclick={oncancel}>{t("common.cancelEsc")}</button>
   </div>
 </form>
 

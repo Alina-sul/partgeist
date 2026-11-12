@@ -98,6 +98,7 @@ fn analyze(paths: Paths, args: &[String]) -> Result<()> {
                 category_id: app.category_for_path(&proposal.category_path)?.id,
                 description: proposal.description,
                 used_for: proposal.used_for,
+                color: proposal.color,
                 count: 1,
             },
         },

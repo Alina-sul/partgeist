@@ -11,7 +11,7 @@
 <style>
   .toasts {
     position: fixed;
-    left: calc(var(--sidebar-w) + var(--space-4));
+    inset-inline-start: calc(var(--sidebar-w) + var(--space-4));
     bottom: var(--space-4);
     display: flex;
     flex-direction: column;
@@ -20,7 +20,7 @@
     max-width: 520px;
   }
   .toast {
-    text-align: left;
+    text-align: start;
     background: var(--ink);
     color: var(--paper);
     border: 0;

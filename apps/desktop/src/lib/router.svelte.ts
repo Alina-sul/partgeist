@@ -1,7 +1,7 @@
 // Hand-rolled hash router. `router.current` is reactive; `navigate()` changes the hash.
 
 export type RouteName =
-  "home" | "category" | "item" | "add" | "builds" | "build" | "settings" | "activity" | "notfound";
+  "home" | "category" | "item" | "add" | "builds" | "build" | "settings" | "notfound";
 
 export interface Route {
   name: RouteName;
@@ -17,7 +17,6 @@ const patterns: Array<[RouteName, RegExp]> = [
   ["builds", /^\/builds$/],
   ["build", /^\/builds\/([^/]+)$/],
   ["settings", /^\/settings$/],
-  ["activity", /^\/activity$/],
 ];
 
 function parse(hash: string): Route {

@@ -4,6 +4,7 @@
   import Markdown from "$lib/components/Markdown.svelte";
   import SearchBar from "$lib/components/SearchBar.svelte";
   import { usd } from "$lib/format";
+  import { i18n, t } from "$lib/i18n/index.svelte";
   import { router } from "$lib/router.svelte";
   import { jobs } from "$lib/stores/jobs.svelte";
   import { run, toast } from "$lib/stores/toast.svelte";
@@ -23,7 +24,7 @@
   );
 
   $effect(() => {
-    ui.setCrumbs(q ? [{ id: "#/", name: `search: ${q}` }] : []);
+    ui.setCrumbs(q ? [{ id: "#/", name: t("home.searchCrumb", { q }) }] : []);
     loading = true;
     askJobId = null;
     const query = q;
@@ -40,6 +41,7 @@
     partNumber: it.partNumber,
     count: it.count,
     sketchPath: it.sketchPath,
+    color: it.color,
     excerpt: it.description.slice(0, 140),
   });
 
@@ -53,7 +55,7 @@
   });
 
   $effect(() => {
-    if (askJob?.status === "failed") toast.error(askJob.error ?? "Claude could not answer.");
+    if (askJob?.status === "failed") toast.error(askJob.error ?? t("home.askFailed"));
   });
 
   async function ask() {
@@ -74,27 +76,22 @@
 
 <div class="page home">
   <div class="hero" class:compact={!!q}>
-    <SearchBar large placeholder="What are you looking for?" onask={ask} />
-    <p class="label hint">search by name, part number, what it does, or your notes</p>
+    <SearchBar large placeholder={t("home.placeholder")} onask={ask} />
+    <p class="label hint">{t("home.hint")}</p>
   </div>
 
   <div class="section">
     <div class="label head">
       {#if q}
-        {items.length} result{items.length === 1 ? "" : "s"}
+        {i18n.n("home.result", "home.results", items.length)}
       {:else}
-        Recently added
+        {t("home.recent")}
       {/if}
     </div>
     {#if loading && items.length === 0}
-      <p class="muted mono">Loading…</p>
+      <p class="muted mono">{t("common.loading")}</p>
     {:else}
-      <ItemGrid
-        {items}
-        empty={q
-          ? "Nothing matches. Try a different word, or a part number."
-          : "Your catalogue is empty. Add a part with a photo and Claude will file it."}
-      />
+      <ItemGrid {items} empty={q ? t("home.emptySearch") : t("home.emptyCatalogue")} />
     {/if}
   </div>
 
@@ -102,30 +99,30 @@
     <div class="ask">
       {#if askOutput}
         <section class="answer">
-          <div class="label">Ask · {askOutput.question}</div>
+          <div class="label" dir="auto">{t("home.askLabel", { q: askOutput.question })}</div>
           <Markdown source={askOutput.answer} />
           {#if askItems.length}
-            <div class="label">Parts it mentions</div>
+            <div class="label">{t("home.mentions")}</div>
             <ItemGrid items={askItems} />
           {/if}
           <div class="row">
             <span class="label cost">{usd(askJob?.costUsd)}</span>
-            <button class="link" onclick={ask}>ask again</button>
+            <button class="link" onclick={ask}>{t("home.askAgain")}</button>
           </div>
         </section>
       {:else if askPending}
-        <p class="muted mono pulse">Claude is reading your catalogue…</p>
+        <p class="muted mono pulse">{t("home.reading")}</p>
       {:else if askJob?.status === "failed"}
         <p class="muted">
-          Claude could not answer.
-          <button class="link" onclick={retry}>Retry</button>
+          {t("home.askFailed")}
+          <button class="link" onclick={retry}>{t("common.retry")}</button>
         </p>
       {:else}
         <p class="muted">
-          Not finding it?
-          <button class="link strong" onclick={ask}>Ask Claude</button>
-          what you have that can do this.
-          <span class="label">⌘ enter</span>
+          {t("home.notFinding")}
+          <button class="link strong" onclick={ask}>{t("home.askClaude")}</button>
+          {t("home.askTail")}
+          <span class="label">{t("home.cmdEnter")}</span>
         </p>
       {/if}
     </div>
@@ -156,7 +153,7 @@
     font-size: var(--size-1);
   }
   .ask .label {
-    margin-left: var(--space-2);
+    margin-inline-start: var(--space-2);
   }
   .strong {
     font-weight: 600;
@@ -170,7 +167,7 @@
     gap: var(--space-4);
   }
   .answer .label {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
   .row {
     display: flex;

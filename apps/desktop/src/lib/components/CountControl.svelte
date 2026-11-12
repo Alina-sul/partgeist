@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
+
   interface Props {
     value: number;
     onchange: (delta: number) => void;
@@ -7,9 +9,9 @@
 </script>
 
 <div class="count mono">
-  <button onclick={() => onchange(-1)} disabled={value <= 0} aria-label="one fewer">−</button>
+  <button onclick={() => onchange(-1)} disabled={value <= 0} aria-label={t("item.fewer")}>−</button>
   <span class="n">{value}</span>
-  <button onclick={() => onchange(1)} aria-label="one more">+</button>
+  <button onclick={() => onchange(1)} aria-label={t("item.more")}>+</button>
 </div>
 
 <style>

@@ -9,6 +9,11 @@
     updateBuild,
   } from "$lib/api";
   import Confirm from "$lib/components/Confirm.svelte";
+  import Section from "$lib/components/Section.svelte";
+  import { sections } from "$lib/stores/sections.svelte";
+  import { buildStatusLabel } from "$lib/format";
+  import { t } from "$lib/i18n/index.svelte";
+
   import { href, navigate, router } from "$lib/router.svelte";
   import { run } from "$lib/stores/toast.svelte";
   import { ui } from "$lib/stores/ui.svelte";
@@ -34,7 +39,7 @@
     name = b.name;
     description = b.description;
     ui.setCrumbs([
-      { id: "#/builds", name: "Builds" },
+      { id: "#/builds", name: t("builds.title") },
       { id: `#/builds/${b.id}`, name: b.name },
     ]);
     const li = await run(listBuildItems(id));
@@ -91,116 +96,136 @@
   <div class="page">
     {#if editing}
       <form class="edit" onsubmit={save}>
-        <input class="input" bind:value={name} required />
-        <input class="input" bind:value={description} placeholder="Description" />
+        <input class="input" dir="auto" bind:value={name} required />
+        <input
+          class="input"
+          dir="auto"
+          bind:value={description}
+          placeholder={t("build.descPlaceholder")}
+        />
         <div class="row">
-          <button class="btn btn-primary" type="submit">Save</button>
+          <button class="btn btn-primary" type="submit">{t("common.save")}</button>
           <button class="btn btn-quiet" type="button" onclick={() => (editing = false)}
-            >Cancel</button
+            >{t("common.cancel")}</button
           >
         </div>
       </form>
     {:else}
       <div class="page-head">
         <div>
-          <div class="label" class:ok={built}>{build.status}</div>
-          <h1>{build.name}</h1>
-          {#if build.description}<p class="desc">{build.description}</p>{/if}
+          <div class="label" class:ok={built}>{buildStatusLabel(build.status)}</div>
+          <h1 dir="auto">{build.name}</h1>
         </div>
         <div class="row">
+          <button class="link" onclick={() => sections.collapseAll("build")}
+            >{t("tree.collapseAll")}</button
+          >
+          <button class="link" onclick={() => sections.expandAll("build")}
+            >{t("tree.expandAll")}</button
+          >
           {#if built}
-            <button class="btn" onclick={() => setStatus("planned")}>Reopen</button>
+            <button class="btn" onclick={() => setStatus("planned")}>{t("build.reopen")}</button>
           {:else if confirmBuilt}
             <Confirm
-              message="Mark as built? Its parts are taken out of stock."
-              confirmLabel="Mark as built"
+              message={t("build.markBuiltQ")}
+              confirmLabel={t("build.markBuilt")}
               onconfirm={() => setStatus("built")}
               oncancel={() => (confirmBuilt = false)}
             />
           {:else}
             <button class="btn btn-primary" onclick={() => (confirmBuilt = true)}>
-              Mark as built
+              {t("build.markBuilt")}
             </button>
           {/if}
-          <button class="link" onclick={() => (editing = true)}>edit</button>
+          <button class="link" onclick={() => (editing = true)}>{t("common.edit")}</button>
           {#if confirmDelete}
             <Confirm
-              message="Delete this build? Parts stay in the catalogue."
+              message={t("build.deleteQ")}
               onconfirm={remove}
               oncancel={() => (confirmDelete = false)}
             />
           {:else}
-            <button class="link" onclick={() => (confirmDelete = true)}>delete</button>
+            <button class="link" onclick={() => (confirmDelete = true)}>{t("tree.delete")}</button>
           {/if}
         </div>
       </div>
     {/if}
 
-    <div class="label">Parts</div>
-    {#if built}
-      <p class="muted small">Built: parts are out of stock. Reopen to change the list.</p>
-    {/if}
-    {#if items.length === 0}
-      <p class="muted">No parts yet. Search below to add some.</p>
-    {:else}
-      <table class="parts">
-        <tbody>
-          {#each items as bi (bi.item.id)}
-            <tr>
-              <td><a href={href(`/i/${bi.item.id}`)}>{bi.item.title}</a></td>
-              <td class="mono muted">{bi.item.partNumber ?? ""}</td>
-              <td class="mono muted">have {bi.item.count}</td>
-              <td class="qty">
-                <input
-                  class="input mono"
-                  type="number"
-                  min="0"
-                  value={bi.quantity}
-                  disabled={built}
-                  onchange={(e) =>
-                    setQty(bi.item.id, Number((e.currentTarget as HTMLInputElement).value))}
-                />
-              </td>
-              <td>
-                {#if !built}
-                  <button class="link" onclick={() => setQty(bi.item.id, 0)}>remove</button>
-                {/if}
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+    {#if build.description}
+      <Section page="build" id="desc" title={t("build.description")}>
+        <p class="desc" dir="auto">{build.description}</p>
+      </Section>
+      <hr class="hr" />
     {/if}
 
-    <div class="add" class:disabled={built}>
-      <input
-        class="input"
-        placeholder="Add a part: search your catalogue…"
-        bind:value={q}
-        oninput={search}
-        disabled={built}
-      />
-      {#if hits.length}
-        <ul class="hits">
-          {#each hits as h (h.id)}
-            <li>
-              <button class="hit" onclick={() => add(h.id)}
-                >{h.title} <span class="mono muted">{h.partNumber ?? ""}</span></button
-              >
-            </li>
-          {/each}
-        </ul>
+    <Section page="build" id="parts" title={t("build.parts")}>
+      {#if built}
+        <p class="muted small">{t("build.builtNote")}</p>
       {/if}
-    </div>
+      {#if items.length === 0}
+        <p class="muted">{t("build.empty")}</p>
+      {:else}
+        <table class="parts">
+          <tbody>
+            {#each items as bi (bi.item.id)}
+              <tr>
+                <td><a href={href(`/i/${bi.item.id}`)} dir="auto">{bi.item.title}</a></td>
+                <td class="mono muted">{bi.item.partNumber ?? ""}</td>
+                <td class="mono muted">{t("build.have", { n: bi.item.count })}</td>
+                <td class="qty">
+                  <input
+                    class="input mono"
+                    type="number"
+                    min="0"
+                    value={bi.quantity}
+                    disabled={built}
+                    onchange={(e) =>
+                      setQty(bi.item.id, Number((e.currentTarget as HTMLInputElement).value))}
+                  />
+                </td>
+                <td>
+                  {#if !built}
+                    <button class="link" onclick={() => setQty(bi.item.id, 0)}
+                      >{t("common.remove")}</button
+                    >
+                  {/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+
+      <div class="add" class:disabled={built}>
+        <input
+          class="input"
+          placeholder={t("build.searchPlaceholder")}
+          bind:value={q}
+          oninput={search}
+          disabled={built}
+        />
+        {#if hits.length}
+          <ul class="hits">
+            {#each hits as h (h.id)}
+              <li>
+                <button class="hit" onclick={() => add(h.id)}
+                  ><span dir="auto">{h.title}</span>
+                  <span class="mono muted">{h.partNumber ?? ""}</span></button
+                >
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    </Section>
   </div>
 {:else}
-  <div class="page"><p class="muted mono">Loading…</p></div>
+  <div class="page"><p class="muted mono">{t("common.loading")}</p></div>
 {/if}
 
 <style>
   .desc {
     color: var(--ink-2);
-    margin-top: var(--space-2);
   }
   .ok {
     color: var(--ok);
@@ -230,7 +255,8 @@
     margin-top: var(--space-3);
   }
   .parts td {
-    padding: var(--space-2) var(--space-2) var(--space-2) 0;
+    padding-block: var(--space-2);
+    padding-inline: 0 var(--space-2);
     border-bottom: var(--border-soft);
     font-size: var(--size-1);
   }
@@ -259,7 +285,7 @@
   }
   .hit {
     width: 100%;
-    text-align: left;
+    text-align: start;
     background: none;
     border: 0;
     padding: 8px 10px;

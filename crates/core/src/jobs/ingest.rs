@@ -23,6 +23,8 @@ struct RawAnalysis {
     #[serde(default)]
     used_for: Option<String>,
     #[serde(default)]
+    color: Option<String>,
+    #[serde(default)]
     confidence: f64,
     #[serde(default)]
     existing_item_id: Option<String>,
@@ -57,6 +59,7 @@ fn analysis(db: &Db, out: &CliOutput) -> Result<AnalysisProposal> {
         category_path: raw.category_path,
         description: raw.description,
         used_for: raw.used_for.filter(|u| !u.trim().is_empty()),
+        color: raw.color.as_deref().and_then(crate::color::normalise_hex),
         confidence: raw.confidence.clamp(0.0, 1.0),
         existing_item_id: claude_match,
         local_match_id,

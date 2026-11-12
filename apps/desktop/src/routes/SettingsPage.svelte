@@ -3,24 +3,25 @@
   import { openPath } from "@tauri-apps/plugin-opener";
   import { exportCatalogue, getSettings, saveSettings, usageTotals } from "$lib/api";
   import { usd } from "$lib/format";
+  import { i18n, t } from "$lib/i18n/index.svelte";
   import { paths } from "$lib/stores/paths.svelte";
   import { theme, type ThemeMode } from "$lib/stores/theme.svelte";
   import { run, toast } from "$lib/stores/toast.svelte";
   import { ui } from "$lib/stores/ui.svelte";
-  import type { ExportFormat, Settings, UsageTotals } from "$lib/types";
+  import type { ExportFormat, Language, Settings, UsageTotals } from "$lib/types";
 
   let settings = $state<Settings | null>(null);
   let usage = $state<UsageTotals | null>(null);
 
   const models = [
-    ["", "Claude Code default"],
+    ["", t("settings.defaultModel")],
     ["sonnet", "Sonnet"],
     ["opus", "Opus"],
     ["haiku", "Haiku"],
   ] as const;
 
   $effect(() => {
-    ui.setCrumbs([{ id: "#/settings", name: "Settings" }]);
+    ui.setCrumbs([{ id: "#/settings", name: t("settings.title") }]);
     void run(getSettings()).then((s) => s && (settings = s));
     void run(usageTotals()).then((u) => u && (usage = u));
   });
@@ -33,7 +34,18 @@
     });
     if (!path) return;
     const r = await run(exportCatalogue(format, path));
-    if (r !== undefined) toast.show(`Exported to ${path}`);
+    if (r !== undefined) toast.show(t("settings.exported", { path }));
+  }
+
+  /** Language applies as soon as it is picked, and is persisted right away. */
+  async function switchLanguage(e: Event) {
+    if (!settings) return;
+    const lang = (e.currentTarget as HTMLSelectElement).value as Language;
+    const s = await run(saveSettings({ ...settings, language: lang }));
+    if (s) {
+      settings = s;
+      i18n.set(s.language);
+    }
   }
 
   async function save(e: Event) {
@@ -43,27 +55,37 @@
     if (s) {
       settings = s;
       await theme.set(s.theme as ThemeMode);
-      toast.show("Settings saved");
+      i18n.set(s.language);
+      toast.show(t("settings.saved"));
     }
   }
 </script>
 
 <div class="page settings">
-  <div class="page-head"><h1>Settings</h1></div>
+  <div class="page-head"><h1>{t("settings.title")}</h1></div>
 
   {#if settings}
     <form class="form" onsubmit={save}>
-      <div class="label">Claude</div>
+      <label class="field">
+        <span class="label">{t("settings.language")}</span>
+        <select class="select mono" bind:value={settings.language} onchange={switchLanguage}>
+          <option value="en">English</option>
+          <option value="he">עברית</option>
+        </select>
+        <span class="label hint">{t("settings.languageHint")}</span>
+      </label>
+
+      <div class="label top">{t("settings.claude")}</div>
       <div class="two">
         <label class="field">
-          <span class="label">Model for identification</span>
+          <span class="label">{t("settings.modelAnalyze")}</span>
           <select class="select mono" bind:value={settings.modelAnalyze}>
             {#each models as [v, l] (v)}<option value={v}>{l}</option>{/each}
           </select>
-          <span class="label hint">sonnet ≈ $0.02 per photo · opus/fable ≈ $0.15</span>
+          <span class="label hint">{t("settings.modelHint")}</span>
         </label>
         <label class="field">
-          <span class="label">Model for chat and deep dives</span>
+          <span class="label">{t("settings.modelChat")}</span>
           <select class="select mono" bind:value={settings.modelChat}>
             {#each models as [v, l] (v)}<option value={v}>{l}</option>{/each}
           </select>
@@ -71,11 +93,11 @@
       </div>
       <label class="check mono">
         <input type="checkbox" bind:checked={settings.chatWebTools} />
-        Allow web lookups in chat (datasheets; costs more tokens)
+        {t("settings.webTools")}
       </label>
       <label class="field">
         <span class="label"
-          >Path to the claude binary <span class="muted">(empty = find on PATH)</span></span
+          >{t("settings.claudeBin")} <span class="muted">{t("settings.claudeBinHint")}</span></span
         >
         <input
           class="input mono"
@@ -84,63 +106,58 @@
         />
       </label>
 
-      <div class="label top">Appearance</div>
+      <div class="label top">{t("settings.appearance")}</div>
       <label class="field">
-        <span class="label">Theme</span>
+        <span class="label">{t("settings.theme")}</span>
         <select class="select mono" bind:value={settings.theme}>
-          <option value="system">Follow system</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
+          <option value="system">{t("settings.followSystem")}</option>
+          <option value="light">{t("settings.light")}</option>
+          <option value="dark">{t("settings.dark")}</option>
         </select>
       </label>
 
-      <div><button class="btn btn-primary" type="submit">Save settings</button></div>
+      <div><button class="btn btn-primary" type="submit">{t("settings.save")}</button></div>
     </form>
   {/if}
 
   <hr class="hr" />
 
   <section class="usage">
-    <div class="label">Usage</div>
+    <div class="label">{t("settings.usage")}</div>
     {#if usage}
       <dl class="mono">
-        <dt>Claude calls</dt>
+        <dt>{t("settings.calls")}</dt>
         <dd>{usage.jobs}</dd>
-        <dt>Cost</dt>
+        <dt>{t("settings.cost")}</dt>
         <dd>{usd(usage.costUsd)}</dd>
-        <dt>Input tokens</dt>
+        <dt>{t("settings.inputTokens")}</dt>
         <dd>{usage.inputTokens.toLocaleString()}</dd>
-        <dt>Output tokens</dt>
+        <dt>{t("settings.outputTokens")}</dt>
         <dd>{usage.outputTokens.toLocaleString()}</dd>
       </dl>
     {/if}
-    <p class="muted small">
-      Token-saving by design: one structured call per identification with a downscaled photo; chats
-      carry only a ~200-token item card and run with no tools; deep dives are generated once and
-      cached.
-    </p>
+    <p class="muted small">{t("settings.tokenNote")}</p>
   </section>
 
   <hr class="hr" />
 
   <section>
-    <div class="label">Export</div>
+    <div class="label">{t("settings.export")}</div>
     <div class="row">
-      <button class="btn" onclick={() => exportAs("json")}>Export JSON…</button>
-      <button class="btn" onclick={() => exportAs("csv")}>Export CSV…</button>
+      <button class="btn" onclick={() => exportAs("json")}>{t("settings.exportJson")}</button>
+      <button class="btn" onclick={() => exportAs("csv")}>{t("settings.exportCsv")}</button>
     </div>
-    <p class="muted small">
-      JSON includes notes and builds and is the backup format; CSV is a flat item list. Photos and
-      sketches stay in the data folder below.
-    </p>
+    <p class="muted small">{t("settings.exportNote")}</p>
   </section>
 
   <hr class="hr" />
 
   <section>
-    <div class="label">Data</div>
+    <div class="label">{t("settings.data")}</div>
     <p class="mono small">{paths.dir ?? "…"}</p>
-    <button class="btn" onclick={() => paths.dir && run(openPath(paths.dir))}>Open folder</button>
+    <button class="btn" onclick={() => paths.dir && run(openPath(paths.dir))}
+      >{t("settings.openFolder")}</button
+    >
   </section>
 </div>
 

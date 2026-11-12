@@ -1,14 +1,17 @@
 <script lang="ts">
   import { fileUrl } from "$lib/api";
+  import { t } from "$lib/i18n/index.svelte";
+  import Swatch from "./Swatch.svelte";
 
   interface Props {
     sketchPath: string | null;
+    color?: string | null;
     /** A sketch job is queued or running for this item. */
     pending: boolean;
     error?: string | null;
     onredraw: () => void;
   }
-  let { sketchPath, pending, error = null, onredraw }: Props = $props();
+  let { sketchPath, color = null, pending, error = null, onredraw }: Props = $props();
 
   // Cache-bust so a redrawn blueprint at the same path replaces the old one.
   const src = $derived(sketchPath ? `${fileUrl(sketchPath)}?v=${Date.now()}` : null);
@@ -19,17 +22,19 @@
     {#if src}
       <img class="sketch" {src} alt="" />
     {:else if pending}
-      <span class="label pulse">drawing blueprint…</span>
+      <span class="label pulse">{t("image.drawing")}</span>
     {:else}
-      <span class="label">no blueprint yet</span>
+      <span class="label">{t("image.none")}</span>
     {/if}
+    <Swatch {color} />
   </div>
   <div class="controls">
     {#if pending}
-      <span class="label pulse">{sketchPath ? "redrawing…" : "Claude is drawing…"}</span>
+      <span class="label pulse">{sketchPath ? t("image.redrawing") : t("image.claudeDrawing")}</span
+      >
     {:else}
       <button class="link" onclick={onredraw}
-        >{sketchPath ? "redraw blueprint" : "draw blueprint"}</button
+        >{sketchPath ? t("image.redraw") : t("image.draw")}</button
       >
       {#if error}<span class="label err">{error}</span>{/if}
     {/if}
@@ -43,6 +48,7 @@
     gap: var(--space-3);
   }
   .frame {
+    position: relative;
     aspect-ratio: 1;
     border: var(--border);
     border-radius: var(--radius);

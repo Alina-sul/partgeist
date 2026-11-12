@@ -21,7 +21,7 @@ use crate::config::{
     DEDUP_CATALOG_CAP, JOB_POLL_MS, MAX_PARALLEL_JOBS, SKETCH_MAX_TURNS,
 };
 use crate::db::Db;
-use crate::models::{Job, JobDelta, JobKind, JobStatus};
+use crate::models::{Job, JobDelta, JobKind, JobStatus, Language};
 use crate::paths::Paths;
 use crate::{Error, Result};
 
@@ -162,7 +162,7 @@ impl Worker {
         let row = self.db.get_job_row(&job.id)?;
         let settings = self.db.settings()?;
         let bin = claude::resolve_claude_bin(&settings.claude_bin)?;
-        let call = self.build_call(job.kind, &row.input)?;
+        let call = self.build_call(job.kind, &row.input, settings.language)?;
         let child = claude::spawn_detached(&bin, &call, &self.paths.job_dir(&job.id))?;
         let pid = child.id();
         self.children.insert(job.id.clone(), child);
@@ -172,20 +172,20 @@ impl Worker {
         Ok(())
     }
 
-    fn build_call(&self, kind: JobKind, input: &Value) -> Result<ClaudeCall> {
+    fn build_call(&self, kind: JobKind, input: &Value, lang: Language) -> Result<ClaudeCall> {
         match kind {
-            JobKind::Analyze => self.analyze_call(serde_json::from_value(input.clone())?),
-            JobKind::Chat => self.chat_call(serde_json::from_value(input.clone())?),
-            JobKind::DeepDive => self.deep_dive_call(serde_json::from_value(input.clone())?),
-            JobKind::Ask => self.ask_call(serde_json::from_value(input.clone())?),
+            JobKind::Analyze => self.analyze_call(serde_json::from_value(input.clone())?, lang),
+            JobKind::Chat => self.chat_call(serde_json::from_value(input.clone())?, lang),
+            JobKind::DeepDive => self.deep_dive_call(serde_json::from_value(input.clone())?, lang),
+            JobKind::Ask => self.ask_call(serde_json::from_value(input.clone())?, lang),
             JobKind::Sketch => self.sketch_call(serde_json::from_value(input.clone())?),
         }
     }
 
-    fn one_shot(prompt: String, system_prompt: &str, model: String, max_turns: u32) -> ClaudeCall {
+    fn one_shot(prompt: String, system_prompt: String, model: String, max_turns: u32) -> ClaudeCall {
         ClaudeCall {
             prompt,
-            system_prompt: system_prompt.into(),
+            system_prompt,
             json_schema: None,
             model,
             tools: Tools::None,
@@ -197,12 +197,12 @@ impl Worker {
         }
     }
 
-    fn analyze_call(&self, input: AnalyzeInput) -> Result<ClaudeCall> {
+    fn analyze_call(&self, input: AnalyzeInput, lang: Language) -> Result<ClaudeCall> {
         let categories = self.db.list_categories()?;
         let existing = self.db.list_item_summaries(DEDUP_CATALOG_CAP)?;
         let mut call = Self::one_shot(
             claude::analysis_prompt(&categories, &existing),
-            claude::ANALYSIS_SYSTEM_PROMPT,
+            with_language(claude::ANALYSIS_SYSTEM_PROMPT, lang),
             input.model,
             ANALYZE_MAX_TURNS,
         );
@@ -211,14 +211,14 @@ impl Worker {
         Ok(call)
     }
 
-    fn chat_call(&self, input: ChatInput) -> Result<ClaudeCall> {
+    fn chat_call(&self, input: ChatInput, lang: Language) -> Result<ClaudeCall> {
         let item = self.db.get_item(&input.item_id)?;
         let trail: Vec<String> =
             self.db.category_trail(&item.category_id)?.into_iter().map(|c| c.name).collect();
         let notes: Vec<String> = self.db.list_notes(&item.id)?.into_iter().map(|n| n.body).collect();
         Ok(ClaudeCall {
             prompt: input.text,
-            system_prompt: claude::chat_system_prompt(&item, &trail, &notes),
+            system_prompt: claude::chat_system_prompt(&item, &trail, &notes, lang),
             json_schema: None,
             model: input.model,
             tools: if input.web_tools { Tools::Web } else { Tools::None },
@@ -230,13 +230,13 @@ impl Worker {
         })
     }
 
-    fn deep_dive_call(&self, input: DeepDiveInput) -> Result<ClaudeCall> {
+    fn deep_dive_call(&self, input: DeepDiveInput, lang: Language) -> Result<ClaudeCall> {
         let item = self.db.get_item(&input.item_id)?;
         let trail: Vec<String> =
             self.db.category_trail(&item.category_id)?.into_iter().map(|c| c.name).collect();
         Ok(Self::one_shot(
             claude::deep_dive_prompt(&item, &trail),
-            claude::DEEP_DIVE_SYSTEM_PROMPT,
+            with_language(claude::DEEP_DIVE_SYSTEM_PROMPT, lang),
             input.model,
             1,
         ))
@@ -248,17 +248,17 @@ impl Worker {
             self.db.category_trail(&item.category_id)?.into_iter().map(|c| c.name).collect();
         Ok(Self::one_shot(
             claude::sketch_prompt(&item, &trail),
-            claude::SKETCH_SYSTEM_PROMPT,
+            claude::SKETCH_SYSTEM_PROMPT.into(),
             input.model,
             SKETCH_MAX_TURNS,
         ))
     }
 
-    fn ask_call(&self, input: AskInput) -> Result<ClaudeCall> {
+    fn ask_call(&self, input: AskInput, lang: Language) -> Result<ClaudeCall> {
         let items = self.db.list_item_summaries(ASK_CATALOG_CAP)?;
         let mut call = Self::one_shot(
             claude::ask_prompt(&input.question, &items, ASK_DESCRIPTION_CHARS),
-            claude::ASK_SYSTEM_PROMPT,
+            with_language(claude::ASK_SYSTEM_PROMPT, lang),
             input.model,
             ASK_MAX_TURNS,
         );
@@ -271,4 +271,9 @@ impl Worker {
             (self.listeners.job)(&job);
         }
     }
+}
+
+/// System prompt plus the (possibly empty) language rule.
+fn with_language(system_prompt: &str, lang: Language) -> String {
+    format!("{system_prompt}{}", claude::language_rule(lang))
 }

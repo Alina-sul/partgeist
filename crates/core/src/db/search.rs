@@ -33,7 +33,7 @@ impl Db {
         };
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT i.id, i.category_id, i.title, i.part_number, i.count, i.sketch_path,
+            "SELECT i.id, i.category_id, i.title, i.part_number, i.count, i.sketch_path, i.color,
                     snippet(items_fts, -1, '', '', '…', 18)
              FROM items_fts JOIN items i ON i.id = items_fts.item_id
              WHERE items_fts MATCH ?1

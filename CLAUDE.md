@@ -42,6 +42,8 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg ask "what can blink an LED"  # a
 - **Jobs are durable.** Never do Claude work inline in a command; insert a job and let the
   worker (`jobs/mod.rs`) run it. Job outputs are ingested in `jobs/ingest.rs`.
 - **Constants** go in `crates/core/src/config.rs`; CSS constants in `styles/tokens.css`.
+- **Every UI string goes through `src/lib/i18n`** (`t("key")`, dictionaries `en.ts` + `he.ts` with
+  identical keys). Layout uses logical CSS properties (`inline-start`, not `left`) so RTL works.
 - **Schema changes** need both `db/schema.sql` (fresh DBs) and a `MIGRATIONS` entry in
   `db/mod.rs` (existing DBs), plus a test in `tests/catalog.rs`.
 - **No secrets.** There is no API key; the CLI uses the user's Claude Code login. Nothing to

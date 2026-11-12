@@ -39,8 +39,16 @@ const MIGRATIONS: &[(i64, &str)] = &[
                     COALESCE((SELECT group_concat(body, char(10)) FROM notes WHERE notes.item_id = items.id), '')
              FROM items;",
     ),
+    (4, "ALTER TABLE items ADD COLUMN color TEXT"),
+    // Categories are no longer seeded; drop the predefined ones that never got an item.
+    (
+        5,
+        "DELETE FROM categories WHERE id NOT IN (SELECT category_id FROM items)
+            AND id NOT IN (SELECT parent_id FROM categories WHERE parent_id IS NOT NULL
+                           AND id IN (SELECT category_id FROM items));",
+    ),
 ];
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 5;
 
 pub struct Db {
     conn: Mutex<Connection>,

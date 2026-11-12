@@ -36,6 +36,8 @@ pub struct Item {
     pub count: i64,
     /// Absolute path of the Claude-drawn SVG blueprint; `None` until the sketch job finishes.
     pub sketch_path: Option<String>,
+    /// `#rrggbb` when the part has a colour that identifies it at a glance (LED, sleeve, wire).
+    pub color: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -52,6 +54,7 @@ pub struct ItemSummary {
     #[ts(type = "number")]
     pub count: i64,
     pub sketch_path: Option<String>,
+    pub color: Option<String>,
     /// Short excerpt (search: the matching snippet; grids: start of description).
     pub excerpt: String,
 }
@@ -224,6 +227,7 @@ pub struct AnalysisProposal {
     pub category_path: Vec<String>,
     pub description: String,
     pub used_for: Option<String>,
+    pub color: Option<String>,
     /// 0..1, Claude's own confidence in the identification.
     pub confidence: f64,
     /// Existing item Claude believes is the same part, if any.
@@ -242,6 +246,7 @@ pub struct ItemDraft {
     pub category_id: String,
     pub description: String,
     pub used_for: Option<String>,
+    pub color: Option<String>,
     #[ts(type = "number")]
     pub count: i64,
 }
@@ -280,6 +285,8 @@ pub struct UsageTotals {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Settings {
+    /// UI language and the language Claude writes prose in.
+    pub language: Language,
     /// "" = Claude Code's own default; otherwise sonnet | opus | haiku.
     pub model_analyze: String,
     pub model_chat: String,
@@ -288,6 +295,16 @@ pub struct Settings {
     pub theme: String,
     /// Path to the `claude` binary; "" = look up on PATH.
     pub claude_bin: String,
+}
+
+/// Interface + prose language. Part numbers, pin names, units and category names stay English.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Language {
+    #[default]
+    En,
+    He,
 }
 
 /// Breadcrumb trail for an item or category page.

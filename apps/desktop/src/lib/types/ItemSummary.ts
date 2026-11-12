@@ -10,6 +10,7 @@ export type ItemSummary = {
   partNumber: string | null;
   count: number;
   sketchPath: string | null;
+  color: string | null;
   /**
    * Short excerpt (search: the matching snippet; grids: start of description).
    */

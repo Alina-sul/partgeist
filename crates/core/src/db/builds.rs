@@ -102,13 +102,13 @@ impl Db {
     pub fn list_build_items(&self, build_id: &str) -> Result<Vec<BuildItem>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT i.id, i.category_id, i.title, i.part_number, i.count, i.sketch_path,
+            "SELECT i.id, i.category_id, i.title, i.part_number, i.count, i.sketch_path, i.color,
                     substr(i.description, 1, 140), bi.quantity
              FROM build_items bi JOIN items i ON i.id = bi.item_id
              WHERE bi.build_id = ?1 ORDER BY i.title",
         )?;
         let rows = stmt.query_map([build_id], |r| {
-            Ok(BuildItem { build_id: build_id.to_string(), item: row_to_summary(r)?, quantity: r.get(7)? })
+            Ok(BuildItem { build_id: build_id.to_string(), item: row_to_summary(r)?, quantity: r.get(8)? })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }

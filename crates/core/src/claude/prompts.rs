@@ -1,10 +1,18 @@
 //! Prompt text lives here, nowhere else. Keep it short: every token is paid on every call.
 
-use crate::models::{Category, Item, ItemSummary};
+use crate::models::{Category, Item, ItemSummary, Language};
 
 pub const ANALYSIS_SYSTEM_PROMPT: &str = "You identify electronic, audio and technical parts from photos for a beginner's parts catalogue. Be precise, plain-spoken and brief. Never invent part numbers you cannot read. The owner knows nothing about electronics: for every electronic component, module, chip or board always fill description AND used_for. For self-explanatory everyday objects (hand tools, plain cables, screws) keep description to one sentence and set used_for to null.";
 
 pub const SKETCH_SYSTEM_PROMPT: &str = "You draw engineering blueprint sketches of electronic and technical parts as SVG. Style: black ink on a white #ffffff background rect, clean technical line drawing, 1.5px strokes, no fill except white, no colour, no gradients, no text except short pin/lead labels and one title line in a monospace font at the bottom. Include: the body from its most recognisable view, leads or pins, polarity or orientation marks, one thin dimension line with the typical size. viewBox 0 0 600 600, drawing centred and filling about 70% of the canvas. Output only the SVG markup. No <script>, no external references.";
+
+/// Appended to every prose-producing system prompt. English adds nothing (zero tokens).
+pub fn language_rule(lang: Language) -> &'static str {
+    match lang {
+        Language::En => "",
+        Language::He => " Write all prose (title, description, used_for, answers, explanations) in Hebrew. Keep part numbers, pin names, units and category names exactly as they are, in English.",
+    }
+}
 
 pub const DEEP_DIVE_SYSTEM_PROMPT: &str = "You write clear, concrete explanations of electronic and technical parts for a curious beginner. Plain language, short paragraphs, markdown headings and lists only.";
 
@@ -18,9 +26,10 @@ pub fn analysis_schema() -> serde_json::Value {
             "title": {"type": "string", "description": "Short generic name, e.g. 'NE555 timer IC' or '10 kΩ resistor'"},
             "part_number": {"type": ["string", "null"], "description": "Marking or part number if legible"},
             "category_path": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 3,
-                "description": "Category names from root to leaf. Reuse existing names; add at most one new leaf."},
+                "description": "English category names from root to leaf, 1-3 levels (e.g. Electronics > Capacitors). Reuse existing names when they fit; otherwise propose new ones that other parts will share."},
             "description": {"type": "string", "description": "What it is, 2-3 plain sentences for a beginner"},
             "used_for": {"type": ["string", "null"], "description": "What people build with it, 1-2 sentences. null for self-explanatory everyday things (screwdriver, pliers, plain cable)."},
+            "color": {"type": ["string", "null"], "description": "#rrggbb of the colour that identifies the part at a glance (LED colour, capacitor sleeve, wire insulation); null when colour is not distinctive (black ICs, plain metal)"},
             "confidence": {"type": "number", "minimum": 0, "maximum": 1},
             "existing_item_id": {"type": ["string", "null"], "description": "id from the catalogue list if this is the same part"}
         }
@@ -30,8 +39,13 @@ pub fn analysis_schema() -> serde_json::Value {
 /// User prompt for identification; the photo travels alongside as an image content block.
 pub fn analysis_prompt(categories: &[Category], existing: &[ItemSummary]) -> String {
     let mut s = String::with_capacity(2048);
-    s.push_str("Identify the part in the photo.\n\nCategories (parent > child):\n");
-    s.push_str(&category_lines(categories));
+    s.push_str("Identify the part in the photo.\n");
+    if categories.is_empty() {
+        s.push_str("\nThe catalogue has no categories yet; propose a path.\n");
+    } else {
+        s.push_str("\nCategories (parent > child):\n");
+        s.push_str(&category_lines(categories));
+    }
     if !existing.is_empty() {
         s.push_str("\nCatalogue (id | title | part number). Set existing_item_id if the photo shows the same part:\n");
         for it in existing {
@@ -61,7 +75,7 @@ fn category_lines(categories: &[Category]) -> String {
 }
 
 /// Compact item card appended to the system prompt of a chat session (~150-250 tokens).
-pub fn chat_system_prompt(item: &Item, trail: &[String], notes: &[String]) -> String {
+pub fn chat_system_prompt(item: &Item, trail: &[String], notes: &[String], lang: Language) -> String {
     let mut s = format!(
         "You are the assistant inside Partgeist, a beginner's parts catalogue. The user is looking at this item:\n\
          Title: {}\nCategory: {}\n",
@@ -85,6 +99,7 @@ pub fn chat_system_prompt(item: &Item, trail: &[String], notes: &[String]) -> St
         "Explain for a curious beginner: concrete, plain language, short paragraphs, no filler. \
          Use markdown sparingly (lists and `code` only). If unsure, say so.",
     );
+    s.push_str(language_rule(lang));
     s
 }
 

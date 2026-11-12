@@ -1,6 +1,8 @@
 <script lang="ts">
   import { categoryTrail, listItemsInCategory } from "$lib/api";
   import ItemGrid from "$lib/components/ItemGrid.svelte";
+  import { categoryLabel } from "$lib/i18n/categories";
+  import { i18n, t } from "$lib/i18n/index.svelte";
   import { href, router } from "$lib/router.svelte";
   import { categories } from "$lib/stores/categories.svelte";
   import { run } from "$lib/stores/toast.svelte";
@@ -21,19 +23,21 @@
 
 <div class="page">
   <div class="page-head">
-    <h1>{category?.name ?? "…"}</h1>
-    <span class="label">{items.length} item{items.length === 1 ? "" : "s"}</span>
+    <h1>{category ? categoryLabel(category.name) : "…"}</h1>
+    <span class="label">{i18n.n("category.item", "category.items", items.length)}</span>
   </div>
   {#if children.length}
     <div class="chips">
       {#each children as c (c.id)}
-        <a class="chip" href={href(`/c/${c.id}`)}>{c.name} {categories.subtreeCount(c.id) || ""}</a>
+        <a class="chip" href={href(`/c/${c.id}`)}
+          >{categoryLabel(c.name)} {categories.subtreeCount(c.id) || ""}</a
+        >
       {/each}
     </div>
   {/if}
-  <ItemGrid {items} empty="No parts filed here yet." />
+  <ItemGrid {items} empty={t("category.empty")} />
   {#if items.length === 0}
-    <p class="mt"><a class="link" href={href("/add")}>add a part</a></p>
+    <p class="mt"><a class="link" href={href("/add")}>{t("category.addPart")}</a></p>
   {/if}
 </div>
 

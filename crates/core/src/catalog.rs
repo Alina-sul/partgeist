@@ -11,7 +11,7 @@ use crate::images;
 use crate::jobs::{AnalyzeInput, AskInput, ChatInput, DeepDiveInput, Listeners, SketchInput, Worker};
 use crate::models::*;
 use crate::paths::Paths;
-use crate::{seed, Error, Result};
+use crate::{Error, Result};
 
 pub struct Partgeist {
     db: Arc<Db>,
@@ -22,7 +22,6 @@ impl Partgeist {
     /// Opens (or creates) the catalogue at `paths` and starts the job worker.
     pub fn open(paths: Paths, listeners: Listeners) -> Result<Self> {
         let db = Arc::new(Db::open(&paths.db_file())?);
-        seed::seed_if_empty(&db)?;
         Worker::start(Arc::clone(&db), paths.clone(), listeners);
         Ok(Self { db, paths })
     }
@@ -30,7 +29,6 @@ impl Partgeist {
     /// Database only, no worker: for tests and read-only tooling.
     pub fn open_without_worker(paths: Paths) -> Result<Self> {
         let db = Arc::new(Db::open(&paths.db_file())?);
-        seed::seed_if_empty(&db)?;
         Ok(Self { db, paths })
     }
 

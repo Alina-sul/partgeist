@@ -6,6 +6,7 @@
 
 pub mod catalog;
 pub mod claude;
+pub mod color;
 pub mod config;
 pub mod db;
 pub mod error;
@@ -14,7 +15,6 @@ pub mod images;
 pub mod jobs;
 pub mod models;
 pub mod paths;
-pub mod seed;
 
 pub use catalog::Partgeist;
 pub use error::{Error, Result};

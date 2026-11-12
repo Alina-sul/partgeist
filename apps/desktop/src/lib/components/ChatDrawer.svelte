@@ -1,6 +1,8 @@
 <script lang="ts">
   import { addNote, clearChat, listChat, sendChat } from "$lib/api";
   import { usd } from "$lib/format";
+  import { t } from "$lib/i18n/index.svelte";
+
   import { jobs } from "$lib/stores/jobs.svelte";
   import { stream } from "$lib/stores/stream.svelte";
   import { run, toast } from "$lib/stores/toast.svelte";
@@ -71,7 +73,7 @@
   async function keep(m: ChatMessage) {
     const n = await run(addNote(itemId, m.body, "chat"));
     if (n) {
-      toast.show("Kept as a note");
+      toast.show(t("chat.kept"));
       onnoteadded();
     }
   }
@@ -86,29 +88,26 @@
 <aside class="drawer">
   <header>
     <div>
-      <div class="label">Chat about</div>
-      <h3>{title}</h3>
+      <div class="label">{t("chat.about")}</div>
+      <h3 dir="auto">{title}</h3>
     </div>
-    <button class="btn btn-quiet" onclick={onclose}>Close · esc</button>
+    <button class="btn btn-quiet" onclick={onclose}>{t("common.closeEsc")}</button>
   </header>
 
   <div class="messages" bind:this={list}>
     {#if messages.length === 0}
-      <p class="muted intro">
-        Ask anything: what the pins do, how to test it, what to build with it. Good answers can be
-        kept as notes.
-      </p>
+      <p class="muted intro">{t("chat.intro")}</p>
     {/if}
     {#each messages as m (m.id)}
       <div class="msg {m.role}">
         {#if m.role === "assistant"}
           <Markdown source={m.body} />
           <div class="meta">
-            <button class="link" onclick={() => keep(m)}>keep as note</button>
+            <button class="link" onclick={() => keep(m)}>{t("chat.keep")}</button>
             {#if m.costUsd !== null}<span class="label cost">{usd(m.costUsd)}</span>{/if}
           </div>
         {:else}
-          <p class="prose">{m.body}</p>
+          <p class="prose" dir="auto">{m.body}</p>
         {/if}
       </div>
     {/each}
@@ -120,7 +119,7 @@
     {:else if pending}
       <div class="msg assistant"><span class="dots mono pulse">· · ·</span></div>
     {:else if failed && messages.at(-1)?.role === "user"}
-      <p class="muted mono small">Claude did not answer. Check Activity for the error.</p>
+      <p class="muted mono small">{t("chat.noAnswer")}</p>
     {/if}
   </div>
 
@@ -128,23 +127,27 @@
     <textarea
       class="textarea"
       rows="2"
-      placeholder="Ask about this part…"
+      placeholder={t("chat.placeholder")}
+      dir="auto"
       bind:value={text}
       bind:this={input}
       {onkeydown}
     ></textarea>
     <div class="row">
       {#if confirmClear}
-        <span class="mono small">Forget this conversation?</span>
-        <button class="btn btn-danger" onclick={clear}>Clear</button>
-        <button class="btn btn-quiet" onclick={() => (confirmClear = false)}>Cancel</button>
+        <span class="mono small">{t("chat.forgetQ")}</span>
+        <button class="btn btn-danger" onclick={clear}>{t("chat.clear")}</button>
+        <button class="btn btn-quiet" onclick={() => (confirmClear = false)}
+          >{t("common.cancel")}</button
+        >
       {:else}
         <button class="link" onclick={() => (confirmClear = true)} disabled={messages.length === 0}>
-          clear conversation
+          {t("chat.clearConv")}
         </button>
-        <span class="label">Enter to send · Shift+Enter newline</span>
+        <span class="label">{t("chat.hint")}</span>
       {/if}
-      <button class="btn btn-primary" onclick={send} disabled={!text.trim() || pending}>Send</button
+      <button class="btn btn-primary" onclick={send} disabled={!text.trim() || pending}
+        >{t("chat.send")}</button
       >
     </div>
   </footer>
@@ -154,11 +157,11 @@
   .drawer {
     position: fixed;
     top: 0;
-    right: 0;
+    inset-inline-end: 0;
     bottom: 0;
     width: min(520px, 48vw);
     background: var(--paper);
-    border-left: var(--border);
+    border-inline-start: var(--border);
     display: flex;
     flex-direction: column;
     z-index: 40;
@@ -214,7 +217,7 @@
     height: 1em;
     vertical-align: text-bottom;
     background: var(--ink-3);
-    margin-left: 2px;
+    margin-inline-start: 2px;
   }
   footer {
     padding: var(--space-3) var(--space-5) var(--space-5);
@@ -230,7 +233,7 @@
   }
   .row .label {
     flex: 1;
-    text-align: right;
+    text-align: end;
     font-size: 10px;
   }
   .small {
