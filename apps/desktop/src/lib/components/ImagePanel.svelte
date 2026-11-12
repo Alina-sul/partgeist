@@ -58,7 +58,7 @@
     overflow: hidden;
   }
   :global(:root[data-theme="dark"]) .frame {
-    background: #0e0e0e;
+    background: #000;
   }
   .frame img {
     width: 100%;

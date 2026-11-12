@@ -55,7 +55,7 @@
     overflow: hidden;
   }
   :global(:root[data-theme="dark"]) .art {
-    background: #0e0e0e;
+    background: #000;
   }
   .art img {
     width: 100%;
