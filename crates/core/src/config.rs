@@ -33,7 +33,7 @@ pub const CHAT_MAX_TURNS: u32 = 6;
 pub const SEARCH_LIMIT: usize = 60;
 
 /// Bundle identifier, also the app-data folder name.
-pub const BUNDLE_ID: &str = "com.partgeist.app";
+pub const BUNDLE_ID: &str = "com.partgeist.desktop";
 pub const DB_FILE: &str = "partgeist.db";
 
 /// Settings keys (single source of truth for both Rust and the UI).

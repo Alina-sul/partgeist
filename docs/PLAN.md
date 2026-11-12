@@ -60,7 +60,7 @@ in its own process group with stdout redirected to `jobs/<id>/stdout.json`. Quit
 rebuilding the app does not kill it; on next launch the reconciler re-attaches to live pids
 and ingests finished outputs. So the app can be updated while analyses run.
 
-**Data dir.** `~/Library/Application Support/com.partgeist.app/` → `partgeist.db`,
+**Data dir.** `~/Library/Application Support/com.partgeist.desktop/` → `partgeist.db`,
 `images/<image_id>/{original.*, analysis.jpg, thumb.jpg, sketch.png}`, `jobs/<job_id>/`.
 
 ## Data model

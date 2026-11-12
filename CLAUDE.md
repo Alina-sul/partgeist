@@ -41,6 +41,6 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg analyze photo.jpg   # end-to-end
 - **Constants** go in `crates/core/src/config.rs`; CSS constants in `styles/tokens.css`.
 - **No secrets.** There is no API key; the CLI uses the user's Claude Code login. Nothing to
   put in `.env`.
-- Data dir: `~/Library/Application Support/com.partgeist.app/`. Delete it to reset.
+- Data dir: `~/Library/Application Support/com.partgeist.desktop/`. Delete it to reset.
 - Dev note: `claude` refuses to start inside another Claude Code session; the runner strips
   `CLAUDECODE` from the env so `partgeist analyze` works from a Claude Code terminal too.
