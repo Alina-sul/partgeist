@@ -1,8 +1,8 @@
 # Partgeist
 
 A quiet macOS catalogue for the electronic, musical and technical bits you keep in drawers.
-Photograph a part; Claude tells you what it is, what it is for and how to recognise it, files it
-in a category and notices when you already own one. Keep counts, notes, builds, and chat with
+Photograph a part; Claude tells you what it is and what it is for, draws a blueprint of it, files
+it in a category and notices when you already own one. The photo itself is never kept. Keep counts, notes, builds, and chat with
 Claude about any part when you want to learn more.
 
 Rust core · Tauri v2 · Svelte 5 · SQLite · Claude Code CLI (your subscription, no API key).
@@ -29,7 +29,8 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg analyze path/to/photo.jpg
 ## How it saves tokens
 
 - One structured call per photo (`--json-schema`), photo downscaled to 1024 px and sent inline
-  as an image block: about 4.8k input tokens, ≈ $0.02 on Sonnet.
+  as an image block: about 4.8k input tokens, ≈ $0.02 on Sonnet. One more text-only call draws
+  the SVG blueprint (≈ $0.035), once per item.
 - No tool schemas, MCP servers or Claude Code's default agent prompt in the call
   (`--tools ""`, `--strict-mcp-config`, `--system-prompt`).
 - Explanations and chats happen only when you click; long explanations are cached forever.

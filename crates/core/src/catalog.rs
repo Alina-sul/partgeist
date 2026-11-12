@@ -8,7 +8,7 @@ use std::sync::Arc;
 use crate::db::Db;
 use crate::export;
 use crate::images;
-use crate::jobs::{AnalyzeInput, AskInput, ChatInput, DeepDiveInput, Listeners, Worker};
+use crate::jobs::{AnalyzeInput, AskInput, ChatInput, DeepDiveInput, Listeners, SketchInput, Worker};
 use crate::models::*;
 use crate::paths::Paths;
 use crate::{seed, Error, Result};
@@ -84,88 +84,64 @@ impl Partgeist {
     pub fn adjust_count(&self, id: &str, delta: i64) -> Result<Item> {
         self.db.adjust_count(id, delta)
     }
+    /// Deletes the item, its blueprint and everything that cascades (notes, chat, build lines).
     pub fn delete_item(&self, id: &str) -> Result<()> {
-        for img in self.db.list_item_images(id)? {
-            let _ = std::fs::remove_dir_all(self.paths.image_dir(&img.id));
-            self.db.delete_image(&img.id)?;
-        }
+        let _ = std::fs::remove_dir_all(self.paths.item_image_dir(id));
         self.db.delete_item(id)
-    }
-    pub fn item_images(&self, item_id: &str) -> Result<Vec<ImageRecord>> {
-        self.db.list_item_images(item_id)
-    }
-    pub fn set_primary_image(&self, item_id: &str, image_id: &str) -> Result<()> {
-        self.db.set_primary_image(item_id, image_id)
-    }
-    pub fn image(&self, id: &str) -> Result<ImageRecord> {
-        self.db.get_image(id)
-    }
-    pub fn builds_using_item(&self, item_id: &str) -> Result<Vec<(Build, i64)>> {
-        self.db.builds_using_item(item_id)
     }
 
     // ----- photos & identification -------------------------------------------------------
 
-    /// Adds another photo straight to an existing item (no identification).
-    pub fn add_item_photo(&self, item_id: &str, source: &Path) -> Result<ImageRecord> {
-        let item = self.db.get_item(item_id)?;
-        let image = self.import_photo(source)?;
-        self.db.attach_image(&image.id, item_id)?;
-        if item.primary_image_id.is_none() {
-            self.db.set_primary_image(item_id, &image.id)?;
+    /// Stages a photo for identification and returns its path. Nothing is kept after the
+    /// analysis is resolved: the item's picture is the blueprint Claude draws.
+    pub fn import_photo(&self, source: &Path) -> Result<String> {
+        Ok(images::stage_photo(&self.paths, source)?.to_string_lossy().into_owned())
+    }
+
+    pub fn start_analysis(&self, photo_path: &str) -> Result<Job> {
+        if !Path::new(photo_path).is_file() {
+            return Err(Error::Invalid(format!("photo not found: {photo_path}")));
         }
-        self.db.get_image(&image.id)
-    }
-
-    /// Copies a photo into the store, derives thumb/analysis/sketch, records it (unattached).
-    pub fn import_photo(&self, source: &Path) -> Result<ImageRecord> {
-        let imported = images::import_photo(&self.paths, source)?;
-        let rec = ImageRecord {
-            id: imported.id,
-            item_id: None,
-            original_path: imported.original.to_string_lossy().into_owned(),
-            analysis_path: imported.analysis.to_string_lossy().into_owned(),
-            thumb_path: imported.thumb.to_string_lossy().into_owned(),
-            sketch_path: imported.sketch.to_string_lossy().into_owned(),
-            created_at: String::new(),
-        };
-        self.db.insert_image(&rec)?;
-        self.db.get_image(&rec.id)
-    }
-
-    /// Queues identification of an imported photo. Returns the job to watch.
-    pub fn start_analysis(&self, image_id: &str) -> Result<Job> {
-        self.db.get_image(image_id)?;
         let model = self.db.settings()?.model_analyze;
-        let input = serde_json::to_value(AnalyzeInput { image_id: image_id.into(), model })?;
-        self.db.insert_job(JobKind::Analyze, None, Some(image_id), &input)
+        let input = serde_json::to_value(AnalyzeInput { photo_path: photo_path.into(), model })?;
+        self.db.insert_job(JobKind::Analyze, None, Some(photo_path), &input)
     }
 
-    /// Applies the user's decision on a finished analysis. Returns the affected item, if any.
+    /// Applies the user's decision and removes the staged photo. Creating an item (or merging
+    /// into one that has no blueprint yet) queues the sketch job.
     pub fn resolve_analysis(&self, job_id: &str, decision: AnalysisDecision) -> Result<Option<Item>> {
         let job = self.db.get_job(job_id)?;
-        let image_id =
-            job.image_id.clone().ok_or_else(|| Error::Invalid("analysis job has no image".into()))?;
-        match decision {
+        let result = match decision {
             AnalysisDecision::Create { draft } => {
-                let item = self.db.insert_item(&draft, Some(&image_id))?;
-                self.db.attach_image(&image_id, &item.id)?;
-                Ok(Some(item))
+                let item = self.db.insert_item(&draft)?;
+                self.request_sketch(&item.id)?;
+                Some(item)
             }
             AnalysisDecision::Merge { item_id, quantity } => {
                 let item = self.db.adjust_count(&item_id, quantity.max(0))?;
-                self.db.attach_image(&image_id, &item.id)?;
-                if item.primary_image_id.is_none() {
-                    self.db.set_primary_image(&item.id, &image_id)?;
+                if item.sketch_path.is_none() {
+                    self.request_sketch(&item.id)?;
                 }
-                Ok(Some(self.db.get_item(&item.id)?))
+                Some(item)
             }
-            AnalysisDecision::Discard => {
-                let _ = std::fs::remove_dir_all(self.paths.image_dir(&image_id));
-                self.db.delete_image(&image_id)?;
-                Ok(None)
-            }
+            AnalysisDecision::Discard => None,
+        };
+        if let Some(photo) = &job.photo_path {
+            let _ = std::fs::remove_file(photo);
         }
+        Ok(result)
+    }
+
+    /// Queues a blueprint drawing for the item; replaces any existing sketch when it finishes.
+    pub fn request_sketch(&self, item_id: &str) -> Result<Job> {
+        self.db.get_item(item_id)?;
+        let model = self.db.settings()?.model_analyze;
+        let input = serde_json::to_value(SketchInput { item_id: item_id.into(), model })?;
+        self.db.insert_job(JobKind::Sketch, Some(item_id), None, &input)
+    }
+
+    pub fn builds_using_item(&self, item_id: &str) -> Result<Vec<(Build, i64)>> {
+        self.db.builds_using_item(item_id)
     }
 
     /// Resolves a proposal's category path to a category id, creating missing leaves.

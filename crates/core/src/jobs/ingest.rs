@@ -7,7 +7,9 @@ use crate::claude::CliOutput;
 use crate::config::{DEDUP_CATALOG_CAP, DEDUP_TITLE_SIMILARITY};
 use crate::db::jobs::JobRow;
 use crate::db::Db;
+use crate::images;
 use crate::models::{AnalysisProposal, ChatRole, ItemSummary, JobKind, JobOutput};
+use crate::paths::Paths;
 use crate::{Error, Result};
 
 /// Exactly the shape enforced by `claude::analysis_schema()`.
@@ -21,19 +23,18 @@ struct RawAnalysis {
     #[serde(default)]
     used_for: Option<String>,
     #[serde(default)]
-    identifiers: Vec<String>,
-    #[serde(default)]
     confidence: f64,
     #[serde(default)]
     existing_item_id: Option<String>,
 }
 
-pub(super) fn finish(db: &Db, row: &JobRow, out: &CliOutput) -> Result<()> {
+pub(super) fn finish(db: &Db, paths: &Paths, row: &JobRow, out: &CliOutput) -> Result<()> {
     let output = match row.job.kind {
         JobKind::Analyze => JobOutput::Analysis(analysis(db, out)?),
         JobKind::Chat => chat(db, row, out)?,
         JobKind::DeepDive => deep_dive(db, row, out)?,
         JobKind::Ask => ask(db, row, out)?,
+        JobKind::Sketch => sketch(db, paths, row, out)?,
     };
     db.mark_job_done(
         &row.job.id,
@@ -56,7 +57,6 @@ fn analysis(db: &Db, out: &CliOutput) -> Result<AnalysisProposal> {
         category_path: raw.category_path,
         description: raw.description,
         used_for: raw.used_for.filter(|u| !u.trim().is_empty()),
-        identifiers: raw.identifiers,
         confidence: raw.confidence.clamp(0.0, 1.0),
         existing_item_id: claude_match,
         local_match_id,
@@ -119,4 +119,12 @@ fn deep_dive(db: &Db, row: &JobRow, out: &CliOutput) -> Result<JobOutput> {
     }
     db.set_deep_dive(&item_id, out.result.trim())?;
     Ok(JobOutput::DeepDive { item_id })
+}
+
+fn sketch(db: &Db, paths: &Paths, row: &JobRow, out: &CliOutput) -> Result<JobOutput> {
+    let item_id = row.job.item_id.clone().ok_or_else(|| Error::Invalid("sketch without item".into()))?;
+    let svg = images::sanitise_svg(&out.result)?;
+    let path = images::write_sketch(paths, &item_id, &svg)?;
+    db.set_sketch_path(&item_id, &path.to_string_lossy())?;
+    Ok(JobOutput::Sketch { item_id })
 }

@@ -4,7 +4,7 @@ use super::{new_id, now, Db};
 use crate::models::{Job, JobKind, JobOutput, JobStatus, UsageTotals};
 use crate::{Error, Result};
 
-const COLS: &str = "id, kind, status, item_id, image_id, output, error, cost_usd, input_tokens,
+const COLS: &str = "id, kind, status, item_id, photo_path, output, error, cost_usd, input_tokens,
     output_tokens, created_at, updated_at";
 
 fn kind_str(k: JobKind) -> &'static str {
@@ -13,6 +13,7 @@ fn kind_str(k: JobKind) -> &'static str {
         JobKind::Chat => "chat",
         JobKind::DeepDive => "deep_dive",
         JobKind::Ask => "ask",
+        JobKind::Sketch => "sketch",
     }
 }
 fn status_str(s: JobStatus) -> &'static str {
@@ -28,6 +29,7 @@ fn parse_kind(s: &str) -> JobKind {
         "analyze" => JobKind::Analyze,
         "chat" => JobKind::Chat,
         "ask" => JobKind::Ask,
+        "sketch" => JobKind::Sketch,
         _ => JobKind::DeepDive,
     }
 }
@@ -49,7 +51,7 @@ fn row_to_job(r: &Row) -> rusqlite::Result<Job> {
         kind: parse_kind(&kind),
         status: parse_status(&status),
         item_id: r.get(3)?,
-        image_id: r.get(4)?,
+        photo_path: r.get(4)?,
         output: output.and_then(|o| serde_json::from_str::<JobOutput>(&o).ok()),
         error: r.get(6)?,
         cost_usd: r.get(7)?,
@@ -72,15 +74,15 @@ impl Db {
         &self,
         kind: JobKind,
         item_id: Option<&str>,
-        image_id: Option<&str>,
+        photo_path: Option<&str>,
         input: &serde_json::Value,
     ) -> Result<Job> {
         let id = new_id();
         let ts = now();
         self.conn().execute(
-            "INSERT INTO jobs(id, kind, status, item_id, image_id, input, created_at, updated_at)
+            "INSERT INTO jobs(id, kind, status, item_id, photo_path, input, created_at, updated_at)
              VALUES (?1,?2,'queued',?3,?4,?5,?6,?6)",
-            params![id, kind_str(kind), item_id, image_id, input.to_string(), ts],
+            params![id, kind_str(kind), item_id, photo_path, input.to_string(), ts],
         )?;
         self.get_job(&id)
     }

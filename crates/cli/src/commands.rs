@@ -4,13 +4,13 @@ use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use partgeist_core::jobs::Listeners;
-use partgeist_core::models::{AnalysisDecision, ItemDraft, Job, JobOutput, JobStatus};
+use partgeist_core::models::{AnalysisDecision, ItemDraft, Job, JobKind, JobOutput, JobStatus};
 use partgeist_core::paths::Paths;
 use partgeist_core::Partgeist;
 
 const USAGE: &str = "usage: partgeist [--data-dir DIR] <command>
-  sketch <image> <out.png>     draw the blueprint for a photo (no Claude)
-  analyze <image> [--save]     import a photo, identify it, print the proposal (--save: create the item)
+  analyze <image> [--save]     identify a photo, print the proposal (--save: create the item + draw its blueprint)
+  sketch <item-id>             (re)draw an item's SVG blueprint with Claude
   chat <item-id> <text>        chat about an item; streams the reply
   ask <question>               ask Claude across the whole catalogue
   search <query>               full-text search the catalogue
@@ -20,8 +20,8 @@ const USAGE: &str = "usage: partgeist [--data-dir DIR] <command>
 pub fn run(args: &[String]) -> Result<()> {
     let (paths, rest) = parse_data_dir(args)?;
     match rest.first().map(String::as_str) {
-        Some("sketch") => sketch(&rest[1..]),
         Some("analyze") => analyze(paths, &rest[1..]),
+        Some("sketch") => sketch(paths, &rest[1..]),
         Some("chat") => chat(paths, &rest[1..]),
         Some("ask") => ask(paths, &rest[1..]),
         Some("search") => search(paths, &rest[1..]),
@@ -68,11 +68,12 @@ fn print_cost(j: &Job) {
     );
 }
 
-fn sketch(args: &[String]) -> Result<()> {
-    let [input, output] = args else { bail!("sketch <image> <out.png>") };
-    let img = image::ImageReader::open(input)?.with_guessed_format()?.decode()?;
-    partgeist_core::images::sketch(&img).save(output)?;
-    println!("wrote {output}");
+fn sketch(paths: Paths, args: &[String]) -> Result<()> {
+    let Some(item_id) = args.first() else { bail!("sketch <item-id>") };
+    let app = open_with_worker(paths)?;
+    let job = wait_for(&app, &app.request_sketch(item_id)?)?;
+    println!("blueprint: {}", app.item(item_id)?.sketch_path.unwrap_or_default());
+    print_cost(&job);
     Ok(())
 }
 
@@ -80,9 +81,8 @@ fn analyze(paths: Paths, args: &[String]) -> Result<()> {
     let Some(input) = args.first() else { bail!("analyze <image> [--save]") };
     let save = args.get(1).map(String::as_str) == Some("--save");
     let app = open_with_worker(paths)?;
-    let image = app.import_photo(&PathBuf::from(input))?;
-    println!("imported image {} (sketch: {})", image.id, image.sketch_path);
-    let job = wait_for(&app, &app.start_analysis(&image.id)?)?;
+    let photo = app.import_photo(&PathBuf::from(input))?;
+    let job = wait_for(&app, &app.start_analysis(&photo)?)?;
     println!("{}", serde_json::to_string_pretty(&job.output)?);
     print_cost(&job);
     if !save {
@@ -98,13 +98,17 @@ fn analyze(paths: Paths, args: &[String]) -> Result<()> {
                 category_id: app.category_for_path(&proposal.category_path)?.id,
                 description: proposal.description,
                 used_for: proposal.used_for,
-                identifiers: proposal.identifiers,
                 count: 1,
             },
         },
     };
     let item = app.resolve_analysis(&job.id, decision)?.context("nothing saved")?;
     println!("saved item {} — {} (×{})", item.id, item.title, item.count);
+    if let Some(sketch) = app.recent_jobs(5)?.into_iter().find(|j| j.kind == JobKind::Sketch) {
+        let sketch = wait_for(&app, &sketch)?;
+        println!("blueprint: {}", app.item(&item.id)?.sketch_path.unwrap_or_default());
+        print_cost(&sketch);
+    }
     Ok(())
 }
 

@@ -1,17 +1,16 @@
 <script lang="ts">
-  import { importPhoto, retryJob, startAnalysis } from "$lib/api";
+  import { fileUrl, importPhoto, retryJob, startAnalysis } from "$lib/api";
   import DropZone from "$lib/components/DropZone.svelte";
   import JobDot from "$lib/components/JobDot.svelte";
   import ReviewCard from "$lib/components/ReviewCard.svelte";
   import { href } from "$lib/router.svelte";
   import { jobs } from "$lib/stores/jobs.svelte";
-  import { paths } from "$lib/stores/paths.svelte";
   import { run } from "$lib/stores/toast.svelte";
   import { ui } from "$lib/stores/ui.svelte";
   import type { Item } from "$lib/types";
 
   interface Entry {
-    imageId: string;
+    photoPath: string;
     jobId: string;
     saved?: Item | null;
   }
@@ -21,12 +20,12 @@
 
   async function onpaths(files: string[]) {
     for (const path of files) {
-      const img = await run(importPhoto(path));
-      if (!img) continue;
-      const job = await run(startAnalysis(img.id));
+      const photo = await run(importPhoto(path));
+      if (!photo) continue;
+      const job = await run(startAnalysis(photo));
       if (!job) continue;
       jobs.put(job);
-      queue = [...queue, { imageId: img.id, jobId: job.id }];
+      queue = [...queue, { photoPath: photo, jobId: job.id }];
     }
   }
 
@@ -61,9 +60,8 @@
         {@const job = jobs.get(e.jobId)}
         {#if e.saved !== undefined}
           <div class="row saved">
-            <img class="mini sketch" src={paths.imageUrl(e.imageId, "sketch.png") ?? ""} alt="" />
             {#if e.saved}
-              <span class="mono">saved ·</span>
+              <span class="mono">saved · blueprint on its way ·</span>
               <a class="serif" href={href(`/i/${e.saved.id}`)}>{e.saved.title}</a>
             {:else}
               <span class="mono muted">discarded</span>
@@ -72,13 +70,13 @@
         {:else if job?.status === "done" && job.output?.type === "analysis"}
           <ReviewCard
             jobId={e.jobId}
-            imageId={e.imageId}
+            photoPath={e.photoPath}
             proposal={job.output}
             ondone={(it) => done(e, it)}
           />
         {:else}
           <div class="row">
-            <img class="mini" src={paths.imageUrl(e.imageId, "thumb.jpg") ?? ""} alt="" />
+            <img class="mini" src={fileUrl(e.photoPath)} alt="" />
             {#if job}<JobDot status={job.status} />{/if}
             <span class="mono" class:pulse={job?.status === "running"}
               >{statusText[job?.status ?? "queued"]}</span

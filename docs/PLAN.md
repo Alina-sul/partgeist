@@ -15,7 +15,7 @@ semantic (embedding) search.
 |---|---|---|
 | AI backend | Claude Code CLI (`claude -p`) spawned as a subprocess | Runs on the existing Claude subscription, no API key. Per-item chats are real resumable sessions. |
 | UI stack | Tauri v2: Rust core + Svelte 5/TypeScript frontend | Typography-heavy minimal design is far easier in a web view; all logic stays in Rust. |
-| Blueprint image | Local edge-detection sketch (Rust `imageproc`, Canny) | Zero tokens, instant, shows the actual part in hand. Original photo kept and viewable. |
+| Blueprint image | SVG technical drawing drawn by Claude from the identification (one text-only call) | A Canny edge filter of a blurry phone photo was not a blueprint. Photos are never stored. |
 | Name | Partgeist | — |
 | Models | Settings: `default` (CLI default) / sonnet / opus / haiku, per task | User's call; the CLI default respects their Claude Code config. |
 
@@ -39,11 +39,13 @@ semantic (embedding) search.
 7. **Own system prompt.** `--system-prompt` replaces Claude Code's default agent prompt.
 8. **Image as a content block.** The photo is sent inside a `stream-json` user message, so no
    Read tool, no tool schemas, one turn.
+9. **Blueprint drawn once.** One text-only call per new item (title + description in, SVG out),
+   cached on disk; redrawn only when the user clicks "redraw".
 
 Measured 2026-11-12 on the NE555 test photo, input tokens per identification:
 19.3k (append to default prompt + Read tool) → 11.0k (own system prompt) → **4.8k** (image as
-content block). With Sonnet: ≈ $0.024 per identification, ≈ $0.02 per chat turn, ≈ $0.02 per
-catalogue question.
+content block). With Sonnet: ≈ $0.024 per identification, ≈ $0.035 per blueprint (≈ 2.3k output
+tokens of SVG), ≈ $0.02 per chat turn, ≈ $0.02 per catalogue question.
 
 ## Architecture
 
@@ -52,9 +54,9 @@ apps/desktop/src        Svelte 5 UI (routes: home search, category grid, item pa
                         builds, settings). Talks to Rust only via typed Tauri commands.
 apps/desktop/src-tauri  Thin Tauri shell: commands/*.rs map 1:1 to core services; emits
                         `job-updated` events.
-crates/core             partgeist-core: SQLite (rusqlite, FTS5), image variants + sketch,
+crates/core             partgeist-core: SQLite (rusqlite, FTS5), photo staging + SVG blueprints,
                         Claude runner (subprocess), durable job queue, catalogue services.
-crates/cli              partgeist: dev CLI (sketch / analyze / search) for testing without GUI.
+crates/cli              partgeist: dev CLI (analyze / sketch / chat / ask / search) for testing without GUI.
 ```
 
 **Survives app restarts mid-job.** Jobs are rows in SQLite; each `claude` subprocess is spawned
@@ -63,12 +65,12 @@ rebuilding the app does not kill it; on next launch the reconciler re-attaches t
 and ingests finished outputs. So the app can be updated while analyses run.
 
 **Data dir.** `~/Library/Application Support/com.partgeist.desktop/` → `partgeist.db`,
-`images/<image_id>/{original.*, analysis.jpg, thumb.jpg, sketch.png}`, `jobs/<job_id>/`.
+`images/<item_id>/sketch.svg`, `photos/` (staged for identification, deleted on resolve), `jobs/<job_id>/`.
 
 ## Data model
 
-categories (tree) · items (title, part_number, description, used_for, identifiers[], deep_dive,
-count, category, primary_image) · images · notes (user | chat) · chat_sessions (item ↔ claude
+categories (tree) · items (title, part_number, description, used_for, deep_dive, count,
+category, sketch_path) · notes (user | chat) · chat_sessions (item ↔ claude
 session id) · chat_messages · builds · build_items · jobs · settings · items_fts (FTS5).
 
 ## Design language
@@ -76,7 +78,7 @@ session id) · chat_messages · builds · build_items · jobs · settings · ite
 Paper/ink. Light: `#FAFAF7` on `#141414`; dark: `#141414` on `#ECEBE4`. 1 px ink borders, no
 shadows, 2 px radii, one accent (electric violet `#7C3AED`, `#8B5CF6` in dark) used sparingly.
 One bundled font (OFL): **JetBrains Mono** for everything, titles at weight 500, body at 400. Left sidebar: category tree. Main: search bar on home; 3-column
-grid for categories; item page with sketch/photo toggle, card, notes, deep dive, chat drawer.
+grid for categories; item page with blueprint, card, notes, deep dive, chat drawer.
 
 ## Milestones
 

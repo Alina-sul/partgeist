@@ -1,6 +1,6 @@
 mod common;
 
-use partgeist_core::models::{AnalysisDecision, BuildStatus, ExportFormat, ItemDraft, NoteSource};
+use partgeist_core::models::{AnalysisDecision, BuildStatus, ExportFormat, ItemDraft, JobKind, NoteSource};
 
 fn draft(app: &partgeist_core::Partgeist, title: &str) -> ItemDraft {
     let cat = app.category_for_path(&["Electronics".into(), "Integrated Circuits".into()]).unwrap();
@@ -10,7 +10,6 @@ fn draft(app: &partgeist_core::Partgeist, title: &str) -> ItemDraft {
         category_id: cat.id,
         description: "An 8-pin timer chip that produces pulses or delays.".into(),
         used_for: Some("Blinking LEDs, tone generators, timers.".into()),
-        identifiers: vec!["8-pin DIP".into(), "NE555 marking".into()],
         count: 2,
     }
 }
@@ -39,7 +38,7 @@ fn category_path_reuses_existing_and_creates_new_leaf() {
 #[test]
 fn item_lifecycle_counts_notes_and_search() {
     let (_d, app) = common::app();
-    let item = app.db().insert_item(&draft(&app, "NE555 timer IC"), None).unwrap();
+    let item = app.db().insert_item(&draft(&app, "NE555 timer IC")).unwrap();
     assert_eq!(item.count, 2);
 
     let item = app.adjust_count(&item.id, -5).unwrap();
@@ -65,52 +64,78 @@ fn used_for_may_be_empty_for_simple_items() {
     let (_d, app) = common::app();
     let mut d = draft(&app, "Phillips screwdriver");
     d.used_for = Some("   ".into());
-    let item = app.db().insert_item(&d, None).unwrap();
+    let item = app.db().insert_item(&d).unwrap();
     assert_eq!(item.used_for, None);
 }
 
 #[test]
-fn import_photo_writes_variants_and_merge_attaches_image() {
+fn staged_photo_is_removed_on_merge_and_sketch_is_queued_once() {
     let (dir, app) = common::app();
     let photo = dir.path().join("photo.png");
     common::fake_photo(&photo);
 
-    let image = app.import_photo(&photo).unwrap();
-    for p in [&image.original_path, &image.analysis_path, &image.thumb_path, &image.sketch_path] {
-        assert!(std::path::Path::new(p).exists(), "{p} missing");
-    }
-    let sketch = image::open(&image.sketch_path).unwrap().to_luma8();
-    let dark = sketch.pixels().filter(|p| p[0] < 128).count();
-    assert!(dark > 500, "sketch has ink");
-    assert!(dark < (sketch.width() * sketch.height()) as usize / 4, "sketch is mostly paper");
+    let staged = app.import_photo(&photo).unwrap();
+    assert!(std::path::Path::new(&staged).starts_with(app.paths().photos_dir()));
+    let job = app.start_analysis(&staged).unwrap();
+    assert_eq!(job.photo_path.as_deref(), Some(staged.as_str()));
 
-    let job = app.start_analysis(&image.id).unwrap();
-    let existing = app.db().insert_item(&draft(&app, "NE555 timer IC"), None).unwrap();
+    let existing = app.db().insert_item(&draft(&app, "NE555 timer IC")).unwrap();
     let merged = app
         .resolve_analysis(&job.id, AnalysisDecision::Merge { item_id: existing.id.clone(), quantity: 3 })
         .unwrap()
         .unwrap();
     assert_eq!(merged.count, 5);
-    assert_eq!(merged.primary_image_id.as_deref(), Some(image.id.as_str()));
-    assert_eq!(app.item_images(&existing.id).unwrap().len(), 1);
+    assert!(!std::path::Path::new(&staged).exists(), "staged photo deleted");
+    let sketches: Vec<_> =
+        app.recent_jobs(10).unwrap().into_iter().filter(|j| j.kind == JobKind::Sketch).collect();
+    assert_eq!(sketches.len(), 1, "item without a blueprint gets one sketch job");
+    assert_eq!(sketches[0].item_id.as_deref(), Some(existing.id.as_str()));
+
+    app.db().set_sketch_path(&existing.id, "/tmp/x.svg").unwrap();
+    let job = app.start_analysis(&app.import_photo(&photo).unwrap()).unwrap();
+    app.resolve_analysis(&job.id, AnalysisDecision::Merge { item_id: existing.id.clone(), quantity: 1 })
+        .unwrap();
+    let sketches = app.recent_jobs(10).unwrap().into_iter().filter(|j| j.kind == JobKind::Sketch).count();
+    assert_eq!(sketches, 1, "merging into an item that has a blueprint draws nothing");
 }
 
 #[test]
-fn discard_removes_image_files() {
+fn creating_an_item_queues_its_blueprint_and_discard_deletes_the_photo() {
     let (dir, app) = common::app();
     let photo = dir.path().join("photo.png");
     common::fake_photo(&photo);
-    let image = app.import_photo(&photo).unwrap();
-    let job = app.start_analysis(&image.id).unwrap();
+
+    let staged = app.import_photo(&photo).unwrap();
+    let job = app.start_analysis(&staged).unwrap();
+    let item = app
+        .resolve_analysis(&job.id, AnalysisDecision::Create { draft: draft(&app, "NE555 timer IC") })
+        .unwrap()
+        .unwrap();
+    assert!(item.sketch_path.is_none());
+    let sketch = app.recent_jobs(10).unwrap().into_iter().find(|j| j.kind == JobKind::Sketch).unwrap();
+    assert_eq!(sketch.item_id.as_deref(), Some(item.id.as_str()));
+    assert!(!std::path::Path::new(&staged).exists());
+
+    let staged = app.import_photo(&photo).unwrap();
+    let job = app.start_analysis(&staged).unwrap();
     assert!(app.resolve_analysis(&job.id, AnalysisDecision::Discard).unwrap().is_none());
-    assert!(!app.paths().image_dir(&image.id).exists());
-    assert!(app.image(&image.id).is_err());
+    assert!(!std::path::Path::new(&staged).exists());
+}
+
+#[test]
+fn deleting_an_item_removes_its_blueprint_folder() {
+    let (_d, app) = common::app();
+    let item = app.db().insert_item(&draft(&app, "NE555 timer IC")).unwrap();
+    let path = partgeist_core::images::write_sketch(app.paths(), &item.id, "<svg></svg>").unwrap();
+    assert!(path.exists());
+    app.delete_item(&item.id).unwrap();
+    assert!(!app.paths().item_image_dir(&item.id).exists());
 }
 
 #[test]
 fn builds_track_items() {
     let (_d, app) = common::app();
-    let item = app.db().insert_item(&draft(&app, "NE555 timer IC"), None).unwrap();
+    let item = app.db().insert_item(&draft(&app, "NE555 timer IC")).unwrap();
     let build = app.create_build("Atari punk console", "two 555s and a speaker").unwrap();
     app.set_build_item(&build.id, &item.id, 2).unwrap();
     assert_eq!(app.build_items(&build.id).unwrap()[0].quantity, 2);
@@ -122,7 +147,7 @@ fn builds_track_items() {
 #[test]
 fn marking_a_build_built_takes_parts_from_stock_and_back() {
     let (_d, app) = common::app();
-    let item = app.db().insert_item(&draft(&app, "NE555 timer IC"), None).unwrap();
+    let item = app.db().insert_item(&draft(&app, "NE555 timer IC")).unwrap();
     let build = app.create_build("Atari punk console", "").unwrap();
     app.set_build_item(&build.id, &item.id, 5).unwrap();
 
@@ -138,20 +163,9 @@ fn marking_a_build_built_takes_parts_from_stock_and_back() {
 }
 
 #[test]
-fn add_item_photo_attaches_and_sets_primary() {
-    let (dir, app) = common::app();
-    let photo = dir.path().join("photo.png");
-    common::fake_photo(&photo);
-    let item = app.db().insert_item(&draft(&app, "NE555 timer IC"), None).unwrap();
-    let image = app.add_item_photo(&item.id, &photo).unwrap();
-    assert_eq!(image.item_id.as_deref(), Some(item.id.as_str()));
-    assert_eq!(app.item(&item.id).unwrap().primary_image_id, Some(image.id));
-}
-
-#[test]
 fn export_json_and_csv() {
     let (dir, app) = common::app();
-    let item = app.db().insert_item(&draft(&app, "NE555 timer, \"the classic\""), None).unwrap();
+    let item = app.db().insert_item(&draft(&app, "NE555 timer, \"the classic\"")).unwrap();
     app.add_note(&item.id, "pin 1 is ground", NoteSource::User).unwrap();
 
     let json_path = dir.path().join("out.json");
@@ -176,15 +190,32 @@ fn old_database_is_migrated() {
         conn.execute_batch(
             "CREATE TABLE schema_version (version INTEGER NOT NULL); INSERT INTO schema_version VALUES (1);
              CREATE TABLE builds (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
-             INSERT INTO builds VALUES ('b1', 'old build', '', '2026-01-01');",
+             INSERT INTO builds VALUES ('b1', 'old build', '', '2026-01-01');
+             CREATE TABLE categories (id TEXT PRIMARY KEY, parent_id TEXT REFERENCES categories(id) ON DELETE CASCADE,
+                 name TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, UNIQUE (parent_id, name));
+             INSERT INTO categories VALUES ('c1', NULL, 'Electronics', 0, '2026-01-01');
+             CREATE TABLE items (id TEXT PRIMARY KEY, category_id TEXT NOT NULL REFERENCES categories(id), title TEXT NOT NULL,
+                 part_number TEXT, description TEXT NOT NULL DEFAULT '', used_for TEXT, identifiers TEXT NOT NULL DEFAULT '[]',
+                 deep_dive TEXT, count INTEGER NOT NULL DEFAULT 1, primary_image_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+             INSERT INTO items VALUES ('i1', 'c1', 'NE555 timer IC', 'NE555P', 'A timer chip.', 'Blinking LEDs.', '[\"8-pin DIP\"]', NULL, 2, 'img1', '2026-01-01', '2026-01-01');
+             CREATE TABLE images (id TEXT PRIMARY KEY, item_id TEXT, original_path TEXT NOT NULL, analysis_path TEXT NOT NULL,
+                 thumb_path TEXT NOT NULL, sketch_path TEXT NOT NULL, created_at TEXT NOT NULL);
+             INSERT INTO images VALUES ('img1', 'i1', '/o', '/a', '/t', '/s', '2026-01-01');
+             CREATE TABLE jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL, status TEXT NOT NULL, item_id TEXT, image_id TEXT,
+                 input TEXT NOT NULL, output TEXT, error TEXT, pid INTEGER, cost_usd REAL, input_tokens INTEGER, output_tokens INTEGER,
+                 created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+             CREATE VIRTUAL TABLE items_fts USING fts5(item_id UNINDEXED, title, part_number, description, used_for, identifiers, notes);",
         )
         .unwrap();
     }
     let app =
         partgeist_core::Partgeist::open_without_worker(partgeist_core::paths::Paths::at(dir.path()).unwrap())
             .unwrap();
-    let build = app.build("b1").unwrap();
-    assert_eq!(build.status, BuildStatus::Planned);
+    assert_eq!(app.build("b1").unwrap().status, BuildStatus::Planned);
+    let item = app.item("i1").unwrap();
+    assert_eq!(item.count, 2);
+    assert!(item.sketch_path.is_none(), "old photos are dropped; the blueprint is drawn on demand");
+    assert_eq!(app.search("blinking").unwrap()[0].id, "i1", "search index rebuilt");
 }
 
 #[test]

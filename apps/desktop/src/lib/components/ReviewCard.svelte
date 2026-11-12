@@ -1,21 +1,20 @@
 <script lang="ts">
-  import { categoryForPath, getItem, resolveAnalysis } from "$lib/api";
+  import { categoryForPath, fileUrl, getItem, resolveAnalysis } from "$lib/api";
   import { untrack } from "svelte";
   import { pct } from "$lib/format";
   import { href } from "$lib/router.svelte";
   import { categories } from "$lib/stores/categories.svelte";
-  import { paths } from "$lib/stores/paths.svelte";
   import { run } from "$lib/stores/toast.svelte";
   import type { AnalysisProposal, Item } from "$lib/types";
   import CategorySelect from "./CategorySelect.svelte";
 
   interface Props {
     jobId: string;
-    imageId: string;
+    photoPath: string;
     proposal: AnalysisProposal;
     ondone: (item: Item | null) => void;
   }
-  let { jobId, imageId, proposal, ondone }: Props = $props();
+  let { jobId, photoPath, proposal, ondone }: Props = $props();
 
   // Editable copy of Claude's proposal; the proposal itself never changes after the job ends.
   const p = untrack(() => proposal);
@@ -25,7 +24,6 @@
   let description = $state(p.description);
   let usedFor = $state(p.usedFor ?? "");
   let selfExplanatory = $state(p.usedFor === null);
-  let identifiers = $state(p.identifiers.join("\n"));
   let count = $state(1);
   let busy = $state(false);
   let existing = $state<Item | null>(null);
@@ -61,10 +59,6 @@
           categoryId: cat,
           description: description.trim(),
           usedFor: selfExplanatory ? null : usedFor.trim() || null,
-          identifiers: identifiers
-            .split("\n")
-            .map((s) => s.trim())
-            .filter(Boolean),
           count: Math.max(0, Math.round(count)),
         },
       }),
@@ -99,8 +93,8 @@
 
 <article class="card review">
   <div class="images">
-    <img class="sketch" src={paths.imageUrl(imageId, "sketch.png") ?? ""} alt="" />
-    <img src={paths.imageUrl(imageId, "thumb.jpg") ?? ""} alt="" />
+    <img src={fileUrl(photoPath)} alt="" />
+    <span class="label">photo is not kept; a blueprint is drawn once you save</span>
   </div>
 
   <div class="form">
@@ -162,12 +156,6 @@
           ></textarea>
         {/if}
       </div>
-      <label class="field"
-        ><span class="label">How to recognise it, one per line</span><textarea
-          class="textarea mono"
-          bind:value={identifiers}
-        ></textarea></label
-      >
       <div class="row">
         <button class="btn btn-primary" onclick={create} disabled={busy || !title.trim()}
           >Save to catalogue</button
@@ -199,9 +187,6 @@
     border: var(--border-soft);
     border-radius: var(--radius);
     background: #fff;
-  }
-  :global(:root[data-theme="dark"]) .images img.sketch {
-    background: #0e0e0e;
   }
   .form {
     display: flex;

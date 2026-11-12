@@ -17,20 +17,15 @@ impl Db {
             .query_map([item_id], |r| r.get::<_, String>(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?
             .join("\n");
-        let identifiers: String = conn
-            .query_row("SELECT identifiers FROM items WHERE id = ?1", [item_id], |r| r.get(0))
-            .unwrap_or_default();
-        let identifiers_text =
-            serde_json::from_str::<Vec<String>>(&identifiers).unwrap_or_default().join(" ");
         conn.execute(
-            "INSERT INTO items_fts(item_id, title, part_number, description, used_for, identifiers, notes)
-             SELECT id, title, COALESCE(part_number,''), description, COALESCE(used_for,''), ?2, ?3 FROM items WHERE id = ?1",
-            params![item_id, identifiers_text, notes],
+            "INSERT INTO items_fts(item_id, title, part_number, description, used_for, notes)
+             SELECT id, title, COALESCE(part_number,''), description, COALESCE(used_for,''), ?2 FROM items WHERE id = ?1",
+            params![item_id, notes],
         )?;
         Ok(())
     }
 
-    /// Keyword search across title, part number, description, use, identifiers and notes.
+    /// Keyword search across title, part number, description, use and notes.
     /// Every word is prefix-matched so "volt reg" finds "voltage regulator".
     pub fn search_items(&self, query: &str) -> Result<Vec<ItemSummary>> {
         let Some(fts_query) = build_fts_query(query) else {
@@ -38,11 +33,11 @@ impl Db {
         };
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT i.id, i.category_id, i.title, i.part_number, i.count, i.primary_image_id,
+            "SELECT i.id, i.category_id, i.title, i.part_number, i.count, i.sketch_path,
                     snippet(items_fts, -1, '', '', '…', 18)
              FROM items_fts JOIN items i ON i.id = items_fts.item_id
              WHERE items_fts MATCH ?1
-             ORDER BY bm25(items_fts, 0.0, 8.0, 6.0, 2.0, 3.0, 2.0, 1.5)
+             ORDER BY bm25(items_fts, 0.0, 8.0, 6.0, 2.0, 3.0, 1.5)
              LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![fts_query, SEARCH_LIMIT as i64], super::items::row_to_summary)?;
