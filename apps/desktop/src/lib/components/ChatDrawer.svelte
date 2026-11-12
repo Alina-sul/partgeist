@@ -5,7 +5,6 @@
   import { t } from "$lib/i18n/index.svelte";
 
   import { jobs } from "$lib/stores/jobs.svelte";
-  import { stream } from "$lib/stores/stream.svelte";
   import { run, toast } from "$lib/stores/toast.svelte";
   import type { ChatMessage } from "$lib/types";
   import Markdown from "./Markdown.svelte";
@@ -28,7 +27,6 @@
 
   const running = $derived(jobs.active.find((j) => j.kind === "chat" && j.itemId === itemId));
   const pending = $derived(running !== undefined);
-  const partial = $derived(running ? stream.get(running.id) : "");
   const lastDone = $derived(
     jobs.all.find((j) => j.kind === "chat" && j.itemId === itemId && j.status === "done")
       ?.updatedAt,
@@ -38,20 +36,49 @@
     return last?.status === "failed" ? last : null;
   });
 
+  // A finished answer is revealed word by word (the whole text is already here, so no partial
+  // markdown ever flashes). Only answers that arrive while the drawer is open animate.
+  let reveal = $state<{ id: string; tokens: string[]; n: number } | null>(null);
+  let lastSeenId: string | null | undefined = undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
+
   async function reload() {
     const m = await run(listChat(itemId));
-    if (m) messages = m;
+    if (!m) return;
+    const last = m.at(-1);
+    if (lastSeenId !== undefined && last?.role === "assistant" && last.id !== lastSeenId) {
+      startReveal(last);
+    }
+    lastSeenId = last?.id ?? null;
+    messages = m;
     requestAnimationFrame(() => list?.scrollTo({ top: list.scrollHeight }));
+  }
+
+  function startReveal(m: ChatMessage) {
+    clearInterval(timer);
+    const tokens = m.body.split(/(\s+)/); // words and the whitespace between them
+    reveal = { id: m.id, tokens, n: 0 };
+    const stepMs = Math.max(12, Math.min(45, 2500 / tokens.length));
+    timer = setInterval(() => {
+      if (!reveal) return clearInterval(timer);
+      reveal.n = Math.min(reveal.tokens.length, reveal.n + 2);
+      list?.scrollTo({ top: list.scrollHeight });
+      if (reveal.n >= reveal.tokens.length) {
+        clearInterval(timer);
+        reveal = null;
+      }
+    }, stepMs);
+  }
+
+  $effect(() => () => clearInterval(timer));
+
+  function shownBody(m: ChatMessage): string {
+    return reveal?.id === m.id ? reveal.tokens.slice(0, reveal.n).join("") : m.body;
   }
 
   $effect(() => {
     void lastDone;
     void reload();
-  });
-
-  $effect(() => {
-    void partial;
-    list?.scrollTo({ top: list.scrollHeight });
   });
 
   $effect(() => input?.focus());
@@ -124,7 +151,7 @@
     {#each messages as m (m.id)}
       <div class="msg {m.role}">
         {#if m.role === "assistant"}
-          <Markdown source={m.body} />
+          <Markdown source={shownBody(m)} />
           <div class="meta">
             <button class="link" onclick={() => keep(m)}>{t("chat.keep")}</button>
             {#if m.costUsd !== null}<span class="label cost">{usd(m.costUsd)}</span>{/if}
@@ -134,12 +161,7 @@
         {/if}
       </div>
     {/each}
-    {#if pending && partial}
-      <div class="msg assistant streaming">
-        <Markdown source={partial} />
-        <span class="cursor pulse"></span>
-      </div>
-    {:else if pending}
+    {#if pending}
       <div class="msg assistant"><span class="dots mono pulse">· · ·</span></div>
     {:else if failedJob && messages.at(-1)?.role === "user"}
       <p class="muted mono small">
@@ -240,14 +262,6 @@
   .dots {
     letter-spacing: 0.2em;
     color: var(--ink-3);
-  }
-  .cursor {
-    display: inline-block;
-    width: 7px;
-    height: 1em;
-    vertical-align: text-bottom;
-    background: var(--ink-3);
-    margin-inline-start: 2px;
   }
   footer {
     padding: var(--space-3) var(--space-5) var(--space-5);
