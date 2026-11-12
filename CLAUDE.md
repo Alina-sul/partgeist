@@ -54,5 +54,7 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg ask "what can blink an LED"  # a
 - **No secrets.** There is no API key; the CLI uses the user's Claude Code login. Nothing to
   put in `.env`.
 - Data dir: `~/Library/Application Support/com.partgeist.desktop/`. Delete it to reset.
+- Dev note: quit the installed app before running CLI jobs against its data dir; both workers
+  poll the same `jobs` table and the app (possibly an older build) may claim the job first.
 - Dev note: `claude` refuses to start inside another Claude Code session; the runner strips
   `CLAUDECODE` from the env so `partgeist analyze` works from a Claude Code terminal too.

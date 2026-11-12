@@ -12,7 +12,11 @@ item chat with a seeded question.
 Markers are plain text in the DB: search ignores the brackets, excerpts strip them. Existing
 items are upgraded on demand with a `rewrite` job (same JSON shape as a translation; it
 replaces the source text and clears cached translations) rather than a migration, since every
-rewrite costs a Claude call. Collapse/expand-all lives only in the sidebar menu.
+rewrite costs a Claude call. The rewrite prompt strips existing markers first and states the
+"no inline definitions" rule in the user turn: with markers present, Sonnet only edited
+minimally and kept sentences like "Radial-lead means…". Translate/rewrite get two turns
+(`TEXT_MAX_TURNS`): with one, a thinking turn sometimes ended the run before the JSON.
+Collapse/expand-all lives only in the sidebar menu; no refresh link, the job indicator is enough.
 
 ## 2026-11-13 — Items keep their source language; translations are cached per language
 `items.language` records what Claude wrote in. Reading an item or a summary joins
