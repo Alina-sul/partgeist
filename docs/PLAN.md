@@ -74,7 +74,7 @@ session id) · chat_messages · builds · build_items · jobs · settings · ite
 ## Design language
 
 Paper/ink. Light: `#FAFAF7` on `#141414`; dark: `#141414` on `#ECEBE4`. 1 px ink borders, no
-shadows, 2 px radii, one accent (electric violet `#7C3AED`, `#A78BFA` in dark) used sparingly.
+shadows, 2 px radii, one accent (electric violet `#7C3AED`, `#8B5CF6` in dark) used sparingly.
 One bundled font (OFL): **JetBrains Mono** for everything, titles at weight 500, body at 400. Left sidebar: category tree. Main: search bar on home; 3-column
 grid for categories; item page with sketch/photo toggle, card, notes, deep dive, chat drawer.
 
