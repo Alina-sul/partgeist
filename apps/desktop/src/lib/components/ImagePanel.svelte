@@ -1,16 +1,38 @@
 <script lang="ts">
   import { fileUrl } from "$lib/api";
+  import { isImagePath, listenForDrops, pickImages } from "$lib/dragdrop";
+  import { toast } from "$lib/stores/toast.svelte";
   import type { ImageRecord } from "$lib/types";
 
   interface Props {
     images: ImageRecord[];
     primaryId: string | null;
     onsetprimary?: (imageId: string) => void;
+    /** When set, photos can be added by picker or by dropping files on the panel. */
+    onaddphotos?: (paths: string[]) => void;
   }
-  let { images, primaryId, onsetprimary }: Props = $props();
+  let { images, primaryId, onsetprimary, onaddphotos }: Props = $props();
 
   let mode = $state<"sketch" | "photo">("sketch");
   let selectedId = $state<string | null>(null);
+  let hover = $state(false);
+
+  $effect(() => {
+    if (!onaddphotos) return;
+    return listenForDrops({
+      onhover: (h) => (hover = h),
+      ondrop: (paths) => {
+        const imgs = paths.filter(isImagePath);
+        if (imgs.length === 0) toast.show("Drop JPEG, PNG, WebP or TIFF photos.");
+        else onaddphotos(imgs);
+      },
+    });
+  });
+
+  async function choose() {
+    const picked = await pickImages();
+    if (picked.length) onaddphotos?.(picked);
+  }
 
   const current = $derived(
     images.find((i) => i.id === (selectedId ?? primaryId)) ?? images[0] ?? null,
@@ -21,7 +43,7 @@
 </script>
 
 <div class="panel">
-  <div class="frame" class:photo={mode === "photo"}>
+  <div class="frame" class:photo={mode === "photo"} class:hover>
     {#if src}
       <img class={mode === "sketch" ? "sketch" : ""} {src} alt="" />
     {:else}
@@ -33,9 +55,14 @@
       <button class:on={mode === "sketch"} onclick={() => (mode = "sketch")}>Blueprint</button>
       <button class:on={mode === "photo"} onclick={() => (mode = "photo")}>Photo</button>
     </div>
-    {#if current && onsetprimary && current.id !== primaryId}
-      <button class="link" onclick={() => onsetprimary?.(current.id)}>make primary</button>
-    {/if}
+    <div class="actions">
+      {#if current && onsetprimary && current.id !== primaryId}
+        <button class="link" onclick={() => onsetprimary?.(current.id)}>make primary</button>
+      {/if}
+      {#if onaddphotos}
+        <button class="link" onclick={choose}>add photo…</button>
+      {/if}
+    </div>
   </div>
   {#if images.length > 1}
     <div class="gallery">
@@ -73,6 +100,14 @@
   }
   .frame.photo {
     background: var(--paper-2);
+  }
+  .frame.hover {
+    border-color: var(--accent);
+    border-style: dashed;
+  }
+  .actions {
+    display: flex;
+    gap: var(--space-3);
   }
   .frame img {
     width: 100%;

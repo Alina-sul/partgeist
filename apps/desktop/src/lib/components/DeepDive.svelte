@@ -1,6 +1,7 @@
 <script lang="ts">
   import { requestDeepDive } from "$lib/api";
   import { jobs } from "$lib/stores/jobs.svelte";
+  import { stream } from "$lib/stores/stream.svelte";
   import { run } from "$lib/stores/toast.svelte";
   import Markdown from "./Markdown.svelte";
 
@@ -14,6 +15,7 @@
   let jobId = $state<string | null>(null);
   const job = $derived(jobId ? jobs.get(jobId) : undefined);
   const pending = $derived(job ? job.status === "queued" || job.status === "running" : false);
+  const partial = $derived(jobId ? stream.get(jobId) : "");
 
   $effect(() => {
     if (job?.status === "done") {
@@ -40,6 +42,9 @@
   </div>
   {#if text}
     <Markdown source={text} />
+  {:else if pending && partial}
+    <Markdown source={partial} />
+    <p class="muted pulse mono">Claude is writing…</p>
   {:else if pending}
     <p class="muted pulse mono">Claude is writing…</p>
   {:else if job?.status === "failed"}

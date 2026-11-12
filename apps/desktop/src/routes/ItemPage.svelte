@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    addItemPhoto,
     adjustCount,
     buildsUsingItem,
     categoryTrail,
@@ -99,13 +100,23 @@
     await run(setPrimaryImage(id, imageId));
     await load();
   }
+
+  async function addPhotos(paths: string[]) {
+    for (const p of paths) await run(addItemPhoto(id, p));
+    await load();
+  }
 </script>
 
 {#if item}
   <div class="page item">
     <div class="cols">
       <div class="left">
-        <ImagePanel {images} primaryId={item.primaryImageId} onsetprimary={makePrimary} />
+        <ImagePanel
+          {images}
+          primaryId={item.primaryImageId}
+          onsetprimary={makePrimary}
+          onaddphotos={addPhotos}
+        />
       </div>
 
       <div class="right">
@@ -169,6 +180,7 @@
                   <li>
                     <a href={href(`/builds/${u.build.id}`)}>{u.build.name}</a>
                     <span class="mono muted">{`×${u.quantity}`}</span>
+                    <span class="label">{u.build.status}</span>
                   </li>
                 {/each}
               </ul>

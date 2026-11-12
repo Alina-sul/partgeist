@@ -1,12 +1,13 @@
 <script lang="ts">
+  import { save as saveDialog } from "@tauri-apps/plugin-dialog";
   import { openPath } from "@tauri-apps/plugin-opener";
-  import { getSettings, saveSettings, usageTotals } from "$lib/api";
+  import { exportCatalogue, getSettings, saveSettings, usageTotals } from "$lib/api";
   import { usd } from "$lib/format";
   import { paths } from "$lib/stores/paths.svelte";
   import { theme, type ThemeMode } from "$lib/stores/theme.svelte";
   import { run, toast } from "$lib/stores/toast.svelte";
   import { ui } from "$lib/stores/ui.svelte";
-  import type { Settings, UsageTotals } from "$lib/types";
+  import type { ExportFormat, Settings, UsageTotals } from "$lib/types";
 
   let settings = $state<Settings | null>(null);
   let usage = $state<UsageTotals | null>(null);
@@ -23,6 +24,17 @@
     void run(getSettings()).then((s) => s && (settings = s));
     void run(usageTotals()).then((u) => u && (usage = u));
   });
+
+  async function exportAs(format: ExportFormat) {
+    const ext = format === "json" ? "json" : "csv";
+    const path = await saveDialog({
+      defaultPath: `partgeist-export.${ext}`,
+      filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+    });
+    if (!path) return;
+    const r = await run(exportCatalogue(format, path));
+    if (r !== undefined) toast.show(`Exported to ${path}`);
+  }
 
   async function save(e: Event) {
     e.preventDefault();
@@ -48,6 +60,7 @@
           <select class="select mono" bind:value={settings.modelAnalyze}>
             {#each models as [v, l] (v)}<option value={v}>{l}</option>{/each}
           </select>
+          <span class="label hint">sonnet ≈ $0.02 per photo · opus/fable ≈ $0.15</span>
         </label>
         <label class="field">
           <span class="label">Model for chat and deep dives</span>
@@ -111,6 +124,20 @@
   <hr class="hr" />
 
   <section>
+    <div class="label">Export</div>
+    <div class="row">
+      <button class="btn" onclick={() => exportAs("json")}>Export JSON…</button>
+      <button class="btn" onclick={() => exportAs("csv")}>Export CSV…</button>
+    </div>
+    <p class="muted small">
+      JSON includes notes and builds and is the backup format; CSV is a flat item list. Photos and
+      sketches stay in the data folder below.
+    </p>
+  </section>
+
+  <hr class="hr" />
+
+  <section>
     <div class="label">Data</div>
     <p class="mono small">{paths.dir ?? "…"}</p>
     <button class="btn" onclick={() => paths.dir && run(openPath(paths.dir))}>Open folder</button>
@@ -140,6 +167,14 @@
   }
   .top {
     margin-top: var(--space-3);
+  }
+  .hint {
+    font-size: 10px;
+    margin-top: 4px;
+  }
+  .row {
+    display: flex;
+    gap: var(--space-2);
   }
   dl {
     display: grid;
