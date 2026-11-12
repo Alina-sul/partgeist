@@ -1,0 +1,201 @@
+//! Durable job queue. Jobs are rows in SQLite; the worker thread turns queued rows into
+//! detached `claude` processes and ingests their output when they exit. Because state lives in
+//! the DB and on disk, a restarted app simply re-attaches: live pids keep running, finished
+//! outputs get ingested, queued jobs get started.
+
+mod ingest;
+mod inputs;
+
+use std::collections::HashMap;
+use std::process::Child;
+use std::sync::Arc;
+use std::thread;
+use std::time::Duration;
+
+use serde_json::Value;
+use tracing::{info, warn};
+
+use crate::claude::{self, ClaudeCall, Tools};
+use crate::config::{ANALYZE_MAX_TURNS, CHAT_MAX_TURNS, DEDUP_CATALOG_CAP, JOB_POLL_MS, MAX_PARALLEL_JOBS};
+use crate::db::Db;
+use crate::models::{Job, JobKind, JobStatus};
+use crate::paths::Paths;
+use crate::{Error, Result};
+
+pub use inputs::{AnalyzeInput, ChatInput, DeepDiveInput};
+
+/// Called with the job after every status change (used by the UI layer to emit events).
+pub type JobListener = Arc<dyn Fn(&Job) + Send + Sync>;
+
+pub struct Worker {
+    db: Arc<Db>,
+    paths: Paths,
+    listener: JobListener,
+    /// Children spawned in this process lifetime, so they can be reaped. Jobs inherited from
+    /// a previous run are not here and are checked by pid instead.
+    children: HashMap<String, Child>,
+}
+
+impl Worker {
+    pub fn start(db: Arc<Db>, paths: Paths, listener: JobListener) -> thread::JoinHandle<()> {
+        let mut worker = Worker { db, paths, listener, children: HashMap::new() };
+        thread::Builder::new()
+            .name("partgeist-jobs".into())
+            .spawn(move || worker.run())
+            .expect("spawn job worker")
+    }
+
+    fn run(&mut self) {
+        loop {
+            if let Err(e) = self.tick() {
+                warn!("job worker tick failed: {e}");
+            }
+            thread::sleep(Duration::from_millis(JOB_POLL_MS));
+        }
+    }
+
+    fn tick(&mut self) -> Result<()> {
+        let mut running = self.db.list_jobs_by_status(JobStatus::Running)?;
+        running.retain(|job| !self.try_finish(job));
+
+        let mut slots = MAX_PARALLEL_JOBS.saturating_sub(running.len());
+        for job in self.db.list_jobs_by_status(JobStatus::Queued)? {
+            if slots == 0 {
+                break;
+            }
+            match self.launch(&job) {
+                Ok(()) => slots -= 1,
+                Err(e) => {
+                    warn!("job {} failed to launch: {e}", job.id);
+                    self.db.mark_job_failed(&job.id, &e.to_string())?;
+                    self.notify(&job.id);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Returns true if the job is no longer running (finished or failed).
+    fn try_finish(&mut self, job: &Job) -> bool {
+        let row = match self.db.get_job_row(&job.id) {
+            Ok(r) => r,
+            Err(_) => return true,
+        };
+        if self.still_running(&job.id, row.pid) {
+            return false;
+        }
+        self.children.remove(&job.id);
+        let dir = self.paths.job_dir(&job.id);
+        let raw = std::fs::read_to_string(dir.join("stdout.json")).unwrap_or_default();
+        let result = claude::parse_cli_output(&raw)
+            .map_err(|e| self.with_stderr(&job.id, e))
+            .and_then(|out| ingest::finish(&self.db, &row, &out));
+        if let Err(e) = result {
+            warn!("job {} failed: {e}", job.id);
+            let _ = self.db.mark_job_failed(&job.id, &e.to_string());
+        } else {
+            info!("job {} done", job.id);
+        }
+        self.notify(&job.id);
+        true
+    }
+
+    /// Our own child: reap with `try_wait`. Inherited pid: existence check.
+    fn still_running(&mut self, job_id: &str, pid: Option<i64>) -> bool {
+        match self.children.get_mut(job_id) {
+            Some(child) => matches!(child.try_wait(), Ok(None)),
+            None => pid.is_some_and(claude::runner::pid_alive),
+        }
+    }
+
+    fn with_stderr(&self, job_id: &str, err: Error) -> Error {
+        let stderr =
+            std::fs::read_to_string(self.paths.job_dir(job_id).join("stderr.txt")).unwrap_or_default();
+        let tail: String = stderr.trim().chars().rev().take(300).collect::<String>().chars().rev().collect();
+        if tail.is_empty() {
+            err
+        } else {
+            Error::Claude(format!("{err} — stderr: {tail}"))
+        }
+    }
+
+    fn launch(&mut self, job: &Job) -> Result<()> {
+        let row = self.db.get_job_row(&job.id)?;
+        let settings = self.db.settings()?;
+        let bin = claude::resolve_claude_bin(&settings.claude_bin)?;
+        let call = self.build_call(job.kind, &row.input)?;
+        let child = claude::spawn_detached(&bin, &call, &self.paths.job_dir(&job.id))?;
+        let pid = child.id();
+        self.children.insert(job.id.clone(), child);
+        self.db.mark_job_running(&job.id, pid as i64)?;
+        info!("job {} ({:?}) running as pid {pid}", job.id, job.kind);
+        self.notify(&job.id);
+        Ok(())
+    }
+
+    fn build_call(&self, kind: JobKind, input: &Value) -> Result<ClaudeCall> {
+        match kind {
+            JobKind::Analyze => self.analyze_call(serde_json::from_value(input.clone())?),
+            JobKind::Chat => self.chat_call(serde_json::from_value(input.clone())?),
+            JobKind::DeepDive => self.deep_dive_call(serde_json::from_value(input.clone())?),
+        }
+    }
+
+    fn analyze_call(&self, input: AnalyzeInput) -> Result<ClaudeCall> {
+        let image = self.db.get_image(&input.image_id)?;
+        let categories = self.db.list_categories()?;
+        let existing = self.db.list_item_summaries(DEDUP_CATALOG_CAP)?;
+        Ok(ClaudeCall {
+            prompt: claude::analysis_prompt(&image.analysis_path, &categories, &existing),
+            system_prompt: claude::ANALYSIS_SYSTEM_PROMPT.into(),
+            json_schema: Some(claude::analysis_schema()),
+            model: input.model,
+            tools: Tools::ReadOnly,
+            max_turns: ANALYZE_MAX_TURNS,
+            resume_session: None,
+            persist_session: false,
+            add_dir: Some(self.paths.image_dir(&image.id)),
+        })
+    }
+
+    fn chat_call(&self, input: ChatInput) -> Result<ClaudeCall> {
+        let item = self.db.get_item(&input.item_id)?;
+        let trail: Vec<String> =
+            self.db.category_trail(&item.category_id)?.into_iter().map(|c| c.name).collect();
+        let notes: Vec<String> = self.db.list_notes(&item.id)?.into_iter().map(|n| n.body).collect();
+        Ok(ClaudeCall {
+            prompt: input.text,
+            system_prompt: claude::chat_system_prompt(&item, &trail, &notes),
+            json_schema: None,
+            model: input.model,
+            tools: if input.web_tools { Tools::Web } else { Tools::None },
+            max_turns: CHAT_MAX_TURNS,
+            resume_session: self.db.chat_session(&item.id)?,
+            persist_session: true,
+            add_dir: None,
+        })
+    }
+
+    fn deep_dive_call(&self, input: DeepDiveInput) -> Result<ClaudeCall> {
+        let item = self.db.get_item(&input.item_id)?;
+        let trail: Vec<String> =
+            self.db.category_trail(&item.category_id)?.into_iter().map(|c| c.name).collect();
+        Ok(ClaudeCall {
+            prompt: claude::deep_dive_prompt(&item, &trail),
+            system_prompt: claude::DEEP_DIVE_SYSTEM_PROMPT.into(),
+            json_schema: None,
+            model: input.model,
+            tools: Tools::None,
+            max_turns: 1,
+            resume_session: None,
+            persist_session: false,
+            add_dir: None,
+        })
+    }
+
+    fn notify(&self, job_id: &str) {
+        if let Ok(job) = self.db.get_job(job_id) {
+            (self.listener)(&job);
+        }
+    }
+}

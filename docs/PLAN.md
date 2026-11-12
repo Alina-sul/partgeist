@@ -29,13 +29,19 @@ semantic (embedding) search.
    run with `--tools ""`; `--strict-mcp-config` removes every MCP server's tool list from the
    system prompt.
 4. **Fresh, compact chat context.** Chat sessions do not inherit the image-analysis session.
-   The item card (~200 tokens) is passed via `--append-system-prompt`; `--resume` carries the
+   The item card (~200 tokens) is the whole system prompt (`--system-prompt` replaces Claude Code's ~10k-token default); `--resume` carries the
    rest.
 5. **Catalogue-aware dedup, cheaply.** The analysis prompt includes only `id | title |
    part_number` of existing items (capped), so Claude can point at an existing item instead of
    creating a twin; a local fuzzy match is the second opinion.
 6. **Cost visible.** Every job stores `cost_usd` / tokens from the CLI's JSON output; Settings
    shows totals.
+7. **Own system prompt.** `--system-prompt` replaces Claude Code's default agent prompt.
+   Measured on the NE555 test photo: 19.3k → 11.0k input tokens per identification.
+
+Measured 2026-11-12 (Claude Code default model = Fable 5.1): identification ≈ 11k in / 0.6k out,
+≈ $0.15, 16 s. Remaining overhead is the Read tool round-trip and the image itself (~1.1k).
+M2 idea: feed the image as a content block via `--input-format stream-json` with `--tools ""`.
 
 ## Architecture
 
@@ -76,5 +82,5 @@ grid for categories; item page with sketch/photo toggle, card, notes, deep dive,
 - **M1 (this PR)** — everything above, end to end: add-by-photo, identify, dedup, grid, item
   page, counts, notes, deep dive, chat, builds (minimal), settings, light/dark, CI.
 - **M2** — streaming chat, "Ask the catalogue" (Claude answers "what do I have that can…"),
-  category management UI, CSV export.
+  category management UI, CSV export, image-as-content-block input (drop the Read tool turn).
 - **M3** — Tauri updater + signed builds, datasheet links, multi-photo per item, iCloud backup.
