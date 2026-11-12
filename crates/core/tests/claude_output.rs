@@ -91,7 +91,7 @@ fn analysis_prompt_is_compact_and_lists_catalogue() {
         color: None,
         excerpt: String::new(),
     }];
-    let p = analysis_prompt(&cats, &existing, 1);
+    let p = analysis_prompt(&cats, &existing, 1, None);
     assert!(p.contains("- Electronics > Resistors"));
     assert!(p.contains("item-1 | 10 kΩ resistor | -"));
     assert!(p.len() < 600, "prompt should stay small: {}", p.len());
@@ -131,4 +131,14 @@ fn item_text_prompts_share_the_style_rule_and_schema() {
 fn strip_markers_keeps_only_the_term() {
     use partgeist_core::claude::strip_markers;
     assert_eq!(strip_markers("a [[ripple|wobble]] and [[coupling]] [[open"), "a ripple and coupling [[open");
+}
+
+#[test]
+fn a_correction_is_quoted_in_the_prompt() {
+    use partgeist_core::jobs::Correction;
+    let c = Correction { previous_title: "47 µF cap".into(), note: "these are black, not blue".into() };
+    let p = analysis_prompt(&[], &[], 2, Some(&c));
+    assert!(p.contains("these 2 photos"));
+    assert!(p.contains("rejected the previous answer \"47 µF cap\""));
+    assert!(p.contains("these are black, not blue"));
 }

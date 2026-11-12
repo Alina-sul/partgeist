@@ -15,7 +15,7 @@
   import { jobs } from "$lib/stores/jobs.svelte";
   import { run } from "$lib/stores/toast.svelte";
   import { ui } from "$lib/stores/ui.svelte";
-  import type { Item } from "$lib/types";
+  import type { Item, Job } from "$lib/types";
 
   interface Entry {
     photoPaths: string[];
@@ -58,6 +58,12 @@
   async function discardFailed(entry: Entry) {
     await run(resolveAnalysis(entry.jobId, { type: "discard" }));
     queue = queue.filter((e) => e.jobId !== entry.jobId);
+  }
+
+  /** A corrected identification replaces the rejected one in place. */
+  function replaced(entry: Entry, job: Job) {
+    jobs.put(job);
+    queue = queue.map((e) => (e.jobId === entry.jobId ? { ...e, jobId: job.id } : e));
   }
 
   function done(entry: Entry, item: Item | null) {
@@ -123,6 +129,7 @@
             photoPaths={e.photoPaths}
             proposal={job.output}
             ondone={(it) => done(e, it)}
+            onretry={(job) => replaced(e, job)}
           />
         {:else}
           <div class="row">

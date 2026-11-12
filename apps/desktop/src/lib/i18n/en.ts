@@ -92,6 +92,10 @@ export const en = {
   "review.head": "Claude's identification · {pct} confident",
   "review.photoNote": "photo is not kept; a blueprint is drawn once you save",
   "review.haveIt": "You already have this",
+  "review.wrong": "claude is wrong?",
+  "review.wrongPlaceholder":
+    "say what it got wrong, e.g. these are black 100 µF caps, not the blue one",
+  "review.again": "identify again",
   "review.add": "add",
   "review.addToIt": "Add to it",
   "review.createNew": "Create as new item",

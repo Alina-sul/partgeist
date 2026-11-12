@@ -2,6 +2,12 @@
 
 Short log of choices that are not obvious from the code. Newest first.
 
+## 2026-11-13 — "Claude is wrong?" on the review card
+A wrong match (a tray of black capacitors matched to the blue 47 µF one) needs a cheap way
+back. The review card takes a one-line note and queues a new `analyze` job on the same photos
+with `AnalyzeInput.correction` (rejected title + note) quoted in the prompt. The rejected job
+stays as history; the new job owns the staged photos and the card is replaced in place.
+
 ## 2026-11-13 — Several photos per identification
 Alina wanted to add more views of one part (back side, markings) so Claude has more to go on.
 Dropped photos now wait in a tray on the Add page; "identify as one part" sends them all as

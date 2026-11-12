@@ -9,8 +9,8 @@ use crate::db::Db;
 use crate::export;
 use crate::images;
 use crate::jobs::{
-    AnalyzeInput, AskInput, ChatInput, DeepDiveInput, Listeners, RewriteInput, SketchInput, TranslateInput,
-    Worker,
+    AnalyzeInput, AskInput, ChatInput, Correction, DeepDiveInput, Listeners, RewriteInput, SketchInput,
+    TranslateInput, Worker,
 };
 use crate::models::*;
 use crate::paths::Paths;
@@ -117,8 +117,30 @@ impl Partgeist {
             return Err(Error::Invalid(format!("photo not found: {missing}")));
         }
         let model = self.db.settings()?.model_analyze;
-        let input = serde_json::to_value(AnalyzeInput { photo_paths: photo_paths.to_vec(), model })?;
+        let input = serde_json::to_value(AnalyzeInput {
+            photo_paths: photo_paths.to_vec(),
+            model,
+            correction: None,
+        })?;
         self.db.insert_job(JobKind::Analyze, None, Some(first), &input)
+    }
+
+    /// Runs the identification again on the same photos with the owner's note on what was
+    /// wrong. The rejected job stays as history; the new job owns the photos from here on.
+    pub fn reidentify(&self, job_id: &str, note: &str) -> Result<Job> {
+        if note.trim().is_empty() {
+            return Err(Error::Invalid("say what was wrong".into()));
+        }
+        let row = self.db.get_job_row(job_id)?;
+        let mut input: AnalyzeInput = serde_json::from_value(row.input)?;
+        let previous_title = match row.job.output {
+            Some(JobOutput::Analysis(p)) => p.title,
+            _ => "-".into(),
+        };
+        input.correction = Some(Correction { previous_title, note: note.trim().into() });
+        let first = input.photo_paths.first().cloned();
+        let value = serde_json::to_value(&input)?;
+        self.db.insert_job(JobKind::Analyze, None, first.as_deref(), &value)
     }
 
     /// Applies the user's decision and removes the staged photos. Creating an item (or merging

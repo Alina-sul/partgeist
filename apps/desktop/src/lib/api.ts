@@ -73,6 +73,9 @@ export const importPhoto = (path: string) => invoke<string>("import_photo", { pa
 export const startAnalysis = (photoPaths: string[]) =>
   invoke<Job>("start_analysis", { photoPaths });
 export const discardPhoto = (path: string) => invoke<void>("discard_photo", { path });
+/** Identify again with the owner's note on what the previous answer got wrong. */
+export const reidentify = (jobId: string, note: string) =>
+  invoke<Job>("reidentify", { jobId, note });
 /** Ask Claude to (re)draw the item's SVG blueprint. */
 export const requestSketch = (itemId: string) => invoke<Job>("request_sketch", { itemId });
 /** Translate the item into the current UI language; null when there is nothing to do. */
