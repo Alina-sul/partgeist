@@ -8,4 +8,5 @@ export type JobOutput =
   | { type: "deep_dive"; itemId: string }
   | { type: "sketch"; itemId: string }
   | { type: "translate"; itemId: string; lang: Language }
+  | { type: "rewrite"; itemId: string }
   | { type: "ask"; question: string; answer: string; itemIds: Array<string> };

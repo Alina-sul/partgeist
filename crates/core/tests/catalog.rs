@@ -275,3 +275,27 @@ fn items_remember_their_language_and_show_cached_translations() {
     app.save_settings(&s).unwrap();
     assert!(app.request_translation(&item.id).unwrap().is_none(), "same language: nothing to do");
 }
+
+#[test]
+fn rewrite_replaces_source_text_and_drops_translations() {
+    let (_d, app) = common::app();
+    let item = app.db().insert_item(&draft(&app, "NE555 timer IC")).unwrap();
+    let he = ItemText { title: "שבב".into(), description: "ד".into(), used_for: None };
+    app.db().set_translation(&item.id, Language::He, &he).unwrap();
+
+    let job = app.request_rewrite(&item.id).unwrap().expect("rewrite queued");
+    assert_eq!(job.kind, JobKind::Rewrite);
+    assert!(app.request_rewrite(&item.id).unwrap().is_none(), "no duplicate while in flight");
+
+    let simple = ItemText {
+        title: "NE555 timer IC".into(),
+        description: "A chip that keeps time.\n\nIt uses a [[capacitor]].".into(),
+        used_for: Some("Blinking an LED.".into()),
+    };
+    app.db().set_item_text(&item.id, &simple).unwrap();
+    let it = app.item(&item.id).unwrap();
+    assert_eq!(it.description, simple.description);
+    assert_eq!(it.used_for.as_deref(), Some("Blinking an LED."));
+    assert!(!app.db().has_translation(&item.id, Language::He).unwrap(), "stale translation dropped");
+    assert_eq!(app.search("capacitor").unwrap().len(), 1, "search index follows the new text");
+}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fileUrl } from "$lib/api";
   import { t } from "$lib/i18n/index.svelte";
+  import { plain } from "$lib/richtext";
   import { href } from "$lib/router.svelte";
   import type { ItemSummary } from "$lib/types";
   import Swatch from "./Swatch.svelte";
@@ -27,7 +28,7 @@
       <div class="mono pn">{item.partNumber}</div>
     {/if}
     {#if item.excerpt}
-      <p class="excerpt" dir="auto">{item.excerpt}</p>
+      <p class="excerpt" dir="auto">{plain(item.excerpt)}</p>
     {/if}
   </div>
 </a>

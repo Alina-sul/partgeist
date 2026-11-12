@@ -100,6 +100,7 @@ export const en = {
   "field.whatItIs": "What it is",
   "field.usedFor": "Used for",
   "field.usedForHint": "(leave empty if self-explanatory)",
+  "field.termHint": "(wrap a term in [[ ]] to make it askable)",
   "field.selfExplanatory": 'Self-explanatory, no "used for" needed',
   "field.usedForPlaceholder": "What people build with it",
   "field.color": "Colour (if it identifies the part)",
@@ -116,6 +117,10 @@ export const en = {
   "item.translating": "translating…",
   "item.translateFailed": "translation failed: {error}",
   "item.translateRetry": "retry",
+  "item.simplify": "simplify text",
+  "item.simplifying": "rewriting…",
+  "term.ask": "ask claude about “{term}”",
+  "term.question": "What does “{term}” mean here, in simple words?",
   "item.editingSource":
     "Editing the original ({lang}) text; the translation is regenerated after saving.",
   "lang.en": "English",

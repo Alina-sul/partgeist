@@ -36,6 +36,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         photos::resolve_analysis,
         photos::request_sketch,
         photos::request_translation,
+        photos::request_rewrite,
         photos::category_for_path,
         photos::ask_catalogue,
         builds::list_builds,

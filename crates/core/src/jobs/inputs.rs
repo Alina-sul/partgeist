@@ -39,6 +39,12 @@ pub struct TranslateInput {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RewriteInput {
+    pub item_id: String,
+    pub model: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AskInput {
     pub question: String,
     pub model: String,

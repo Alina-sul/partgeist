@@ -18,6 +18,7 @@ semantic (embedding) search.
 | Blueprint image | SVG technical drawing drawn by Claude from the identification (one text-only call) | A Canny edge filter of a blurry phone photo was not a blueprint. Photos are never stored. |
 | Name | Partgeist | — |
 | Language | Setting `en` / `he`: UI strings, RTL layout, and the language Claude writes prose in | Alina reads Hebrew; part numbers, pin names, units and category names stay English so dedup and search keep working. |
+| Item text style | Beginner prose: short paragraphs, professional terms explained once and marked `[[term]]`; the UI renders markers as hover-to-ask links into the item chat | Dense descriptions were hard for Alina to read; marked terms let her ask without typing. Old items are upgraded by a paid `rewrite` job, not a migration |
 | Models | Settings: `default` (CLI default) / sonnet / opus / haiku, per task | User's call; the CLI default respects their Claude Code config. |
 
 ## Token-efficiency rules (critical)
@@ -73,7 +74,7 @@ and ingests finished outputs. So the app can be updated while analyses run.
 ## Data model
 
 categories (tree, grown from proposals, not seeded) · items (title, part_number, description, used_for, deep_dive, count,
-category, sketch_path, color, language) · item_translations (item × lang, cleared on edit) · notes (user | chat) · chat_sessions (item ↔ claude
+category, sketch_path, color, language; description/used_for carry `[[term]]` markers) · item_translations (item × lang, cleared on edit) · notes (user | chat) · chat_sessions (item ↔ claude
 session id) · chat_messages · builds · build_items · jobs · settings · items_fts (FTS5).
 
 ## Design language

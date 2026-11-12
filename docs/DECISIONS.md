@@ -2,6 +2,17 @@
 
 Short log of choices that are not obvious from the code. Newest first.
 
+## 2026-11-13 — Item text is beginner prose with `[[term]]` markers
+Alina found the first descriptions dense. One shared `STYLE_RULE` (appended to the analysis
+and rewrite system prompts, honoured by the translation prompt) asks for short paragraphs,
+plain sentences with professional terms explained once, and `[[term]]` around the words a
+beginner may not know. The UI (`RichText.svelte`) turns paragraphs into `<p>` and terms into
+hover targets with an "ask claude" bubble that opens the item chat with a seeded question.
+Markers are plain text in the DB: search ignores the brackets, excerpts strip them. Existing
+items are upgraded on demand with a `rewrite` job (same JSON shape as a translation; it
+replaces the source text and clears cached translations) rather than a migration, since every
+rewrite costs a Claude call. Collapse/expand-all lives only in the sidebar menu.
+
 ## 2026-11-13 — Items keep their source language; translations are cached per language
 `items.language` records what Claude wrote in. Reading an item or a summary joins
 `item_translations` on the *current* UI language (a subquery on `settings`), so grids and

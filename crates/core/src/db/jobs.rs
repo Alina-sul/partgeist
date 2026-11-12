@@ -15,6 +15,7 @@ fn kind_str(k: JobKind) -> &'static str {
         JobKind::Ask => "ask",
         JobKind::Sketch => "sketch",
         JobKind::Translate => "translate",
+        JobKind::Rewrite => "rewrite",
     }
 }
 fn status_str(s: JobStatus) -> &'static str {
@@ -32,6 +33,7 @@ fn parse_kind(s: &str) -> JobKind {
         "ask" => JobKind::Ask,
         "sketch" => JobKind::Sketch,
         "translate" => JobKind::Translate,
+        "rewrite" => JobKind::Rewrite,
         _ => JobKind::DeepDive,
     }
 }
