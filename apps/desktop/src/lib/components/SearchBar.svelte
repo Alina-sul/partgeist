@@ -4,8 +4,10 @@
   interface Props {
     large?: boolean;
     placeholder?: string;
+    /** Cmd+Enter: hand the query to Claude instead of the keyword index. */
+    onask?: (query: string) => void;
   }
-  let { large = false, placeholder = "Search the catalogue" }: Props = $props();
+  let { large = false, placeholder = "Search the catalogue", onask }: Props = $props();
 
   let value = $state(router.current.query.get("q") ?? "");
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -28,6 +30,13 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    if (e.key === "Enter" && e.metaKey && onask && value.trim()) {
+      e.preventDefault();
+      clearTimeout(timer);
+      go();
+      onask(value.trim());
+      return;
+    }
     if (e.key === "Enter") {
       clearTimeout(timer);
       go();

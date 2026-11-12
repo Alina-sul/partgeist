@@ -12,6 +12,7 @@ fn kind_str(k: JobKind) -> &'static str {
         JobKind::Analyze => "analyze",
         JobKind::Chat => "chat",
         JobKind::DeepDive => "deep_dive",
+        JobKind::Ask => "ask",
     }
 }
 fn status_str(s: JobStatus) -> &'static str {
@@ -26,6 +27,7 @@ fn parse_kind(s: &str) -> JobKind {
     match s {
         "analyze" => JobKind::Analyze,
         "chat" => JobKind::Chat,
+        "ask" => JobKind::Ask,
         _ => JobKind::DeepDive,
     }
 }

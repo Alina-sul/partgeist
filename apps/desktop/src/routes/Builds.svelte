@@ -55,6 +55,7 @@
             <span class="mono muted"
               >{Number(b.itemCount)} part{Number(b.itemCount) === 1 ? "" : "s"}</span
             >
+            <span class="label" class:built={b.status === "built"}>{b.status}</span>
           </a>
         </li>
       {/each}
@@ -77,7 +78,7 @@
   }
   .row {
     display: grid;
-    grid-template-columns: 1fr 2fr auto;
+    grid-template-columns: 1fr 2fr auto auto;
     gap: var(--space-4);
     align-items: baseline;
     padding: var(--space-4) 0;
@@ -91,5 +92,8 @@
   .desc {
     color: var(--ink-2);
     font-size: var(--size-1);
+  }
+  .built {
+    color: var(--ok);
   }
 </style>

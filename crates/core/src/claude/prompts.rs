@@ -27,12 +27,10 @@ pub fn analysis_schema() -> serde_json::Value {
     })
 }
 
-/// User prompt for identification. `image_path` is read by the CLI's Read tool.
-pub fn analysis_prompt(image_path: &str, categories: &[Category], existing: &[ItemSummary]) -> String {
+/// User prompt for identification; the photo travels alongside as an image content block.
+pub fn analysis_prompt(categories: &[Category], existing: &[ItemSummary]) -> String {
     let mut s = String::with_capacity(2048);
-    s.push_str("Read the image at ");
-    s.push_str(image_path);
-    s.push_str(" and identify the part.\n\nCategories (parent > child):\n");
+    s.push_str("Identify the part in the photo.\n\nCategories (parent > child):\n");
     s.push_str(&category_lines(categories));
     if !existing.is_empty() {
         s.push_str("\nCatalogue (id | title | part number). Set existing_item_id if the photo shows the same part:\n");
@@ -90,6 +88,41 @@ pub fn chat_system_prompt(item: &Item, trail: &[String], notes: &[String]) -> St
         "Explain for a curious beginner: concrete, plain language, short paragraphs, no filler. \
          Use markdown sparingly (lists and `code` only). If unsure, say so.",
     );
+    s
+}
+
+pub const ASK_SYSTEM_PROMPT: &str = "You answer questions about a beginner's parts catalogue. Only recommend items from the list given; say plainly when nothing fits. Short, concrete, no filler.";
+
+pub fn ask_schema() -> serde_json::Value {
+    serde_json::json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["answer", "item_ids"],
+        "properties": {
+            "answer": {"type": "string", "description": "Markdown answer for a beginner, under 180 words"},
+            "item_ids": {"type": "array", "items": {"type": "string"}, "description": "ids of catalogue items the answer relies on"}
+        }
+    })
+}
+
+/// "What do I have that can…" over a compact listing of the whole catalogue.
+pub fn ask_prompt(question: &str, items: &[ItemSummary], description_chars: usize) -> String {
+    let mut s = String::with_capacity(4096);
+    s.push_str("Catalogue (id | title | part number | count | what it is):\n");
+    for it in items {
+        let excerpt: String = it.excerpt.chars().take(description_chars).collect();
+        s.push_str(&format!(
+            "{} | {} | {} | {} | {}\n",
+            it.id,
+            it.title,
+            it.part_number.as_deref().unwrap_or("-"),
+            it.count,
+            excerpt
+        ));
+    }
+    s.push_str("\nQuestion: ");
+    s.push_str(question.trim());
+    s.push_str("\nRespond with the JSON object only.");
     s
 }
 

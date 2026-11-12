@@ -5,6 +5,7 @@
     listBuildItems,
     searchItems,
     setBuildItem,
+    setBuildStatus,
     updateBuild,
   } from "$lib/api";
   import Confirm from "$lib/components/Confirm.svelte";
@@ -20,7 +21,9 @@
   let name = $state("");
   let description = $state("");
   let confirmDelete = $state(false);
+  let confirmBuilt = $state(false);
   let q = $state("");
+  const built = $derived(build?.status === "built");
   let hits = $state<ItemSummary[]>([]);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -55,6 +58,12 @@
   async function remove() {
     const r = await run(deleteBuild(id));
     if (r !== undefined) navigate("/builds");
+  }
+
+  async function setStatus(status: "planned" | "built") {
+    confirmBuilt = false;
+    const b = await run(setBuildStatus(id, status));
+    if (b) await load();
   }
 
   async function setQty(itemId: string, qty: number) {
@@ -94,10 +103,25 @@
     {:else}
       <div class="page-head">
         <div>
+          <div class="label" class:ok={built}>{build.status}</div>
           <h1>{build.name}</h1>
           {#if build.description}<p class="desc">{build.description}</p>{/if}
         </div>
         <div class="row">
+          {#if built}
+            <button class="btn" onclick={() => setStatus("planned")}>Reopen</button>
+          {:else if confirmBuilt}
+            <Confirm
+              message="Mark as built? Its parts are taken out of stock."
+              confirmLabel="Mark as built"
+              onconfirm={() => setStatus("built")}
+              oncancel={() => (confirmBuilt = false)}
+            />
+          {:else}
+            <button class="btn btn-primary" onclick={() => (confirmBuilt = true)}>
+              Mark as built
+            </button>
+          {/if}
           <button class="link" onclick={() => (editing = true)}>edit</button>
           {#if confirmDelete}
             <Confirm
@@ -113,6 +137,9 @@
     {/if}
 
     <div class="label">Parts</div>
+    {#if built}
+      <p class="muted small">Built: parts are out of stock. Reopen to change the list.</p>
+    {/if}
     {#if items.length === 0}
       <p class="muted">No parts yet. Search below to add some.</p>
     {:else}
@@ -129,23 +156,29 @@
                   type="number"
                   min="0"
                   value={bi.quantity}
+                  disabled={built}
                   onchange={(e) =>
                     setQty(bi.item.id, Number((e.currentTarget as HTMLInputElement).value))}
                 />
               </td>
-              <td><button class="link" onclick={() => setQty(bi.item.id, 0)}>remove</button></td>
+              <td>
+                {#if !built}
+                  <button class="link" onclick={() => setQty(bi.item.id, 0)}>remove</button>
+                {/if}
+              </td>
             </tr>
           {/each}
         </tbody>
       </table>
     {/if}
 
-    <div class="add">
+    <div class="add" class:disabled={built}>
       <input
         class="input"
         placeholder="Add a part: search your catalogue…"
         bind:value={q}
         oninput={search}
+        disabled={built}
       />
       {#if hits.length}
         <ul class="hits">
@@ -168,6 +201,16 @@
   .desc {
     color: var(--ink-2);
     margin-top: var(--space-2);
+  }
+  .ok {
+    color: var(--ok);
+  }
+  .small {
+    font-size: var(--size-1);
+    margin-top: var(--space-2);
+  }
+  .add.disabled {
+    opacity: 0.5;
   }
   .edit {
     display: flex;

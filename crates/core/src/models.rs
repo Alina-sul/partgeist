@@ -109,6 +109,15 @@ pub struct ChatMessage {
     pub created_at: String,
 }
 
+/// `Planned` builds only list parts; marking a build `Built` takes its parts out of stock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum BuildStatus {
+    Planned,
+    Built,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -116,6 +125,7 @@ pub struct Build {
     pub id: String,
     pub name: String,
     pub description: String,
+    pub status: BuildStatus,
     pub created_at: String,
     #[ts(type = "number")]
     pub item_count: i64,
@@ -138,6 +148,7 @@ pub enum JobKind {
     Analyze,
     Chat,
     DeepDive,
+    Ask,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -177,8 +188,37 @@ pub struct Job {
 #[ts(export)]
 pub enum JobOutput {
     Analysis(AnalysisProposal),
-    Chat { message_id: String },
-    DeepDive { item_id: String },
+    Chat {
+        message_id: String,
+    },
+    DeepDive {
+        item_id: String,
+    },
+    /// Answer to a free-form question over the whole catalogue.
+    Ask {
+        question: String,
+        answer: String,
+        item_ids: Vec<String>,
+    },
+}
+
+/// Incremental text of a reply still being generated (chat and ask jobs).
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct JobDelta {
+    pub job_id: String,
+    pub item_id: Option<String>,
+    /// Full text so far, not just the newest chunk.
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ExportFormat {
+    Json,
+    Csv,
 }
 
 /// What Claude thinks the photographed part is, plus a dedup verdict.

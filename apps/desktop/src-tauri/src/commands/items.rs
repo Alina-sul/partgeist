@@ -25,6 +25,11 @@ pub fn delete_item(core: State<Core>, id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn add_item_photo(core: State<Core>, item_id: String, path: String) -> Result<ImageRecord, String> {
+    core.add_item_photo(&item_id, &std::path::PathBuf::from(path)).map_err(err)
+}
+
+#[tauri::command]
 pub fn list_item_images(core: State<Core>, item_id: String) -> Result<Vec<ImageRecord>, String> {
     core.item_images(&item_id).map_err(err)
 }

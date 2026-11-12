@@ -1,39 +1,24 @@
 <script lang="ts">
-  import { getCurrentWebview } from "@tauri-apps/api/webview";
-  import { open } from "@tauri-apps/plugin-dialog";
+  import { isImagePath, listenForDrops, pickImages } from "$lib/dragdrop";
   import { toast } from "$lib/stores/toast.svelte";
 
   let { onpaths }: { onpaths: (paths: string[]) => void } = $props();
   let hover = $state(false);
 
-  const IMAGE_EXT = ["jpg", "jpeg", "png", "webp", "tif", "tiff"];
-  const isImage = (p: string) => IMAGE_EXT.includes(p.split(".").pop()?.toLowerCase() ?? "");
-
-  $effect(() => {
-    let unlisten: (() => void) | undefined;
-    void getCurrentWebview()
-      .onDragDropEvent((e) => {
-        if (e.payload.type === "enter" || e.payload.type === "over") hover = true;
-        else if (e.payload.type === "leave") hover = false;
-        else if (e.payload.type === "drop") {
-          hover = false;
-          const imgs = e.payload.paths.filter(isImage);
-          if (imgs.length === 0) toast.show("Drop JPEG, PNG, WebP or TIFF photos.");
-          else onpaths(imgs);
-        }
-      })
-      .then((u) => (unlisten = u));
-    return () => unlisten?.();
-  });
+  $effect(() =>
+    listenForDrops({
+      onhover: (h) => (hover = h),
+      ondrop: (paths) => {
+        const imgs = paths.filter(isImagePath);
+        if (imgs.length === 0) toast.show("Drop JPEG, PNG, WebP or TIFF photos.");
+        else onpaths(imgs);
+      },
+    }),
+  );
 
   async function choose() {
-    const picked = await open({
-      multiple: true,
-      directory: false,
-      filters: [{ name: "Images", extensions: IMAGE_EXT }],
-    });
-    if (!picked) return;
-    onpaths(Array.isArray(picked) ? picked : [picked]);
+    const picked = await pickImages();
+    if (picked.length) onpaths(picked);
   }
 </script>
 

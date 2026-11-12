@@ -22,7 +22,7 @@
   </div>
 
   {#if jobs.all.length === 0}
-    <p class="muted">Nothing yet. Identifications, chats and deep dives show up here.</p>
+    <p class="muted">Nothing yet. Identifications, chats, deep dives and questions show up here.</p>
   {:else}
     <table class="jobs">
       <tbody>
@@ -33,6 +33,7 @@
             <td class="mono status">{j.status}</td>
             <td class="what">
               {#if j.itemId}<a href={href(`/i/${j.itemId}`)}>open item</a>{/if}
+              {#if j.output?.type === "ask"}<span class="q prose">{j.output.question}</span>{/if}
               {#if j.status === "failed" && j.error}<span class="err prose">{j.error}</span>{/if}
             </td>
             <td class="mono muted">{usd(j.costUsd)}</td>
@@ -71,6 +72,11 @@
   }
   .what a {
     font-family: var(--font-mono);
+    font-size: var(--size-0);
+  }
+  .q {
+    display: block;
+    color: var(--ink-2);
     font-size: var(--size-0);
   }
   .err {

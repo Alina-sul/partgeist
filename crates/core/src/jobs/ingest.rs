@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use super::inputs::ChatInput;
+use super::inputs::{AskInput, ChatInput};
 use crate::claude::CliOutput;
 use crate::config::{DEDUP_CATALOG_CAP, DEDUP_TITLE_SIMILARITY};
 use crate::db::jobs::JobRow;
@@ -33,6 +33,7 @@ pub(super) fn finish(db: &Db, row: &JobRow, out: &CliOutput) -> Result<()> {
         JobKind::Analyze => JobOutput::Analysis(analysis(db, out)?),
         JobKind::Chat => chat(db, row, out)?,
         JobKind::DeepDive => deep_dive(db, row, out)?,
+        JobKind::Ask => ask(db, row, out)?,
     };
     db.mark_job_done(
         &row.job.id,
@@ -81,6 +82,21 @@ pub(crate) fn local_match(
         .filter(|(score, _)| *score >= DEDUP_TITLE_SIMILARITY)
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, e)| e.id.clone())
+}
+
+#[derive(Debug, Deserialize)]
+struct RawAsk {
+    answer: String,
+    #[serde(default)]
+    item_ids: Vec<String>,
+}
+
+fn ask(db: &Db, row: &JobRow, out: &CliOutput) -> Result<JobOutput> {
+    let input: AskInput = serde_json::from_value(row.input.clone())?;
+    let raw: RawAsk = out.structured()?;
+    // Keep only ids that exist; the model occasionally echoes a title instead of an id.
+    let item_ids = raw.item_ids.into_iter().filter(|id| db.get_item(id).is_ok()).collect();
+    Ok(JobOutput::Ask { question: input.question, answer: raw.answer, item_ids })
 }
 
 fn chat(db: &Db, row: &JobRow, out: &CliOutput) -> Result<JobOutput> {

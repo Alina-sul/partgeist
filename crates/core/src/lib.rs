@@ -9,6 +9,7 @@ pub mod claude;
 pub mod config;
 pub mod db;
 pub mod error;
+pub mod export;
 pub mod images;
 pub mod jobs;
 pub mod models;

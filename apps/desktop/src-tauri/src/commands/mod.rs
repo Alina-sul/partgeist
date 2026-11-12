@@ -33,10 +33,12 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         items::clear_chat,
         items::request_deep_dive,
         items::builds_using_item,
+        items::add_item_photo,
         photos::import_photo,
         photos::start_analysis,
         photos::resolve_analysis,
         photos::category_for_path,
+        photos::ask_catalogue,
         builds::list_builds,
         builds::get_build,
         builds::create_build,
@@ -44,6 +46,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         builds::delete_build,
         builds::list_build_items,
         builds::set_build_item,
+        builds::set_build_status,
         system::get_job,
         system::recent_jobs,
         system::retry_job,
@@ -51,5 +54,6 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         system::get_settings,
         system::save_settings,
         system::data_dir,
+        system::export_catalogue,
     ]
 }

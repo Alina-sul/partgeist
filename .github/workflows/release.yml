@@ -1,0 +1,39 @@
+name: Release
+
+# Builds Partgeist.app for a version tag and attaches it (zipped) to a GitHub release.
+# The app is unsigned until an Apple Developer certificate is configured (see README).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build --bundles app
+      - name: Zip the app bundle
+        run: |
+          cd ../../target/release/bundle/macos
+          ditto -c -k --keepParent Partgeist.app "Partgeist-${GITHUB_REF_NAME}-macos-arm64.zip"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: target/release/bundle/macos/Partgeist-*.zip
+          generate_release_notes: true

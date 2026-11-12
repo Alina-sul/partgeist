@@ -2,20 +2,22 @@ use rusqlite::{params, OptionalExtension, Row};
 
 use super::items::row_to_summary;
 use super::{new_id, now, Db};
-use crate::models::{Build, BuildItem};
+use crate::models::{Build, BuildItem, BuildStatus};
 use crate::{Error, Result};
 
 const SELECT: &str = "SELECT b.id, b.name, b.description, b.created_at,
-        (SELECT COUNT(*) FROM build_items bi WHERE bi.build_id = b.id)
+        (SELECT COUNT(*) FROM build_items bi WHERE bi.build_id = b.id), b.status
      FROM builds b";
 
 fn row_to_build(r: &Row) -> rusqlite::Result<Build> {
+    let status: String = r.get(5)?;
     Ok(Build {
         id: r.get(0)?,
         name: r.get(1)?,
         description: r.get(2)?,
         created_at: r.get(3)?,
         item_count: r.get(4)?,
+        status: if status == "built" { BuildStatus::Built } else { BuildStatus::Planned },
     })
 }
 
@@ -54,6 +56,29 @@ impl Db {
     pub fn delete_build(&self, id: &str) -> Result<()> {
         self.conn().execute("DELETE FROM builds WHERE id = ?1", [id])?;
         Ok(())
+    }
+
+    /// Flips a build between planned and built, moving its parts out of (or back into) stock.
+    /// Counts never go below zero, so a build can be marked built even if stock was short.
+    pub fn set_build_status(&self, id: &str, status: BuildStatus) -> Result<Build> {
+        let current = self.get_build(id)?;
+        if current.status == status {
+            return Ok(current);
+        }
+        let sign = if status == BuildStatus::Built { -1 } else { 1 };
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "UPDATE items SET count = MAX(0, count + ?2 * (SELECT quantity FROM build_items
+                 WHERE build_id = ?1 AND item_id = items.id)), updated_at = ?3
+             WHERE id IN (SELECT item_id FROM build_items WHERE build_id = ?1)",
+            params![id, sign, now()],
+        )?;
+        let status_str = if status == BuildStatus::Built { "built" } else { "planned" };
+        tx.execute("UPDATE builds SET status = ?2 WHERE id = ?1", params![id, status_str])?;
+        tx.commit()?;
+        drop(conn);
+        self.get_build(id)
     }
 
     /// Sets the quantity of an item in a build; zero removes it.

@@ -36,6 +36,15 @@ pub const SEARCH_LIMIT: usize = 60;
 pub const BUNDLE_ID: &str = "com.partgeist.desktop";
 pub const DB_FILE: &str = "partgeist.db";
 
+/// Model alias used until the user picks one. Sonnet identifies parts well at a fraction of
+/// the Opus/Fable price; "" would mean "whatever Claude Code defaults to".
+pub const DEFAULT_MODEL: &str = "sonnet";
+/// Catalogue rows included in an "ask the catalogue" prompt.
+pub const ASK_CATALOG_CAP: usize = 400;
+/// Characters of description kept per row in the ask prompt.
+pub const ASK_DESCRIPTION_CHARS: usize = 90;
+pub const ASK_MAX_TURNS: u32 = 1;
+
 /// Settings keys (single source of truth for both Rust and the UI).
 pub mod settings_keys {
     pub const MODEL_ANALYZE: &str = "model_analyze";

@@ -6,8 +6,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::db::Db;
+use crate::export;
 use crate::images;
-use crate::jobs::{AnalyzeInput, ChatInput, DeepDiveInput, JobListener, Worker};
+use crate::jobs::{AnalyzeInput, AskInput, ChatInput, DeepDiveInput, Listeners, Worker};
 use crate::models::*;
 use crate::paths::Paths;
 use crate::{seed, Error, Result};
@@ -19,10 +20,10 @@ pub struct Partgeist {
 
 impl Partgeist {
     /// Opens (or creates) the catalogue at `paths` and starts the job worker.
-    pub fn open(paths: Paths, listener: JobListener) -> Result<Self> {
+    pub fn open(paths: Paths, listeners: Listeners) -> Result<Self> {
         let db = Arc::new(Db::open(&paths.db_file())?);
         seed::seed_if_empty(&db)?;
-        Worker::start(Arc::clone(&db), paths.clone(), listener);
+        Worker::start(Arc::clone(&db), paths.clone(), listeners);
         Ok(Self { db, paths })
     }
 
@@ -104,6 +105,17 @@ impl Partgeist {
     }
 
     // ----- photos & identification -------------------------------------------------------
+
+    /// Adds another photo straight to an existing item (no identification).
+    pub fn add_item_photo(&self, item_id: &str, source: &Path) -> Result<ImageRecord> {
+        let item = self.db.get_item(item_id)?;
+        let image = self.import_photo(source)?;
+        self.db.attach_image(&image.id, item_id)?;
+        if item.primary_image_id.is_none() {
+            self.db.set_primary_image(item_id, &image.id)?;
+        }
+        self.db.get_image(&image.id)
+    }
 
     /// Copies a photo into the store, derives thumb/analysis/sketch, records it (unattached).
     pub fn import_photo(&self, source: &Path) -> Result<ImageRecord> {
@@ -209,6 +221,16 @@ impl Partgeist {
         self.db.clear_chat(item_id)
     }
 
+    /// "What do I have that can…": one structured call over the compact catalogue listing.
+    pub fn ask_catalogue(&self, question: &str) -> Result<Job> {
+        if question.trim().is_empty() {
+            return Err(Error::Invalid("question is empty".into()));
+        }
+        let model = self.db.settings()?.model_chat;
+        let input = serde_json::to_value(AskInput { question: question.trim().into(), model })?;
+        self.db.insert_job(JobKind::Ask, None, None, &input)
+    }
+
     /// Queues the long explanation. Callers should check `item.deep_dive` first; it is cached.
     pub fn request_deep_dive(&self, item_id: &str) -> Result<Job> {
         self.db.get_item(item_id)?;
@@ -241,7 +263,26 @@ impl Partgeist {
         self.db.list_build_items(build_id)
     }
     pub fn set_build_item(&self, build_id: &str, item_id: &str, quantity: i64) -> Result<()> {
+        if self.db.get_build(build_id)?.status == BuildStatus::Built {
+            return Err(Error::Invalid("reopen the build before changing its parts".into()));
+        }
         self.db.set_build_item(build_id, item_id, quantity)
+    }
+    /// Built = parts leave stock; Planned = they come back.
+    pub fn set_build_status(&self, id: &str, status: BuildStatus) -> Result<Build> {
+        self.db.set_build_status(id, status)
+    }
+
+    // ----- export -------------------------------------------------------------------------
+
+    /// Writes the catalogue to `path` as JSON (everything) or CSV (items only).
+    pub fn export_catalogue(&self, format: ExportFormat, path: &Path) -> Result<()> {
+        let text = match format {
+            ExportFormat::Json => export::to_json(&self.db)?,
+            ExportFormat::Csv => export::to_csv(&self.db)?,
+        };
+        std::fs::write(path, text)?;
+        Ok(())
     }
 
     // ----- jobs & settings ----------------------------------------------------------------

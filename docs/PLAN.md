@@ -37,11 +37,13 @@ semantic (embedding) search.
 6. **Cost visible.** Every job stores `cost_usd` / tokens from the CLI's JSON output; Settings
    shows totals.
 7. **Own system prompt.** `--system-prompt` replaces Claude Code's default agent prompt.
-   Measured on the NE555 test photo: 19.3k → 11.0k input tokens per identification.
+8. **Image as a content block.** The photo is sent inside a `stream-json` user message, so no
+   Read tool, no tool schemas, one turn.
 
-Measured 2026-11-12 (Claude Code default model = Fable 5.1): identification ≈ 11k in / 0.6k out,
-≈ $0.15, 16 s. Remaining overhead is the Read tool round-trip and the image itself (~1.1k).
-M2 idea: feed the image as a content block via `--input-format stream-json` with `--tools ""`.
+Measured 2026-11-12 on the NE555 test photo, input tokens per identification:
+19.3k (append to default prompt + Read tool) → 11.0k (own system prompt) → **4.8k** (image as
+content block). With Sonnet: ≈ $0.024 per identification, ≈ $0.02 per chat turn, ≈ $0.02 per
+catalogue question.
 
 ## Architecture
 
@@ -79,8 +81,10 @@ grid for categories; item page with sketch/photo toggle, card, notes, deep dive,
 
 ## Milestones
 
-- **M1 (this PR)** — everything above, end to end: add-by-photo, identify, dedup, grid, item
-  page, counts, notes, deep dive, chat, builds (minimal), settings, light/dark, CI.
-- **M2** — streaming chat, "Ask the catalogue" (Claude answers "what do I have that can…"),
-  category management UI, CSV export, image-as-content-block input (drop the Read tool turn).
-- **M3** — Tauri updater + signed builds, datasheet links, multi-photo per item, iCloud backup.
+- **M1 (PR #1, merged 2026-11-12)** — add-by-photo, identify, dedup, grid, item page, counts,
+  notes, deep dive, chat, builds (minimal), settings, light/dark, CI.
+- **M2 (PR #2)** — streaming chat, "Ask the catalogue", image-as-content-block input, category
+  management in the sidebar, extra photos per item, builds that take parts out of stock,
+  JSON/CSV export, Sonnet default, tag-triggered release workflow, CLI `chat`/`ask`/`--save`.
+- **Later** — code signing + updater (needs an Apple Developer certificate), datasheet links,
+  iCloud/backup automation, semantic search if keyword + ask prove insufficient.

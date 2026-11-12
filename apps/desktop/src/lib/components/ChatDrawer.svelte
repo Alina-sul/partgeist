@@ -2,6 +2,7 @@
   import { addNote, clearChat, listChat, sendChat } from "$lib/api";
   import { usd } from "$lib/format";
   import { jobs } from "$lib/stores/jobs.svelte";
+  import { stream } from "$lib/stores/stream.svelte";
   import { run, toast } from "$lib/stores/toast.svelte";
   import type { ChatMessage } from "$lib/types";
   import Markdown from "./Markdown.svelte";
@@ -20,7 +21,9 @@
   let input = $state<HTMLTextAreaElement | null>(null);
   let confirmClear = $state(false);
 
-  const pending = $derived(jobs.active.some((j) => j.kind === "chat" && j.itemId === itemId));
+  const running = $derived(jobs.active.find((j) => j.kind === "chat" && j.itemId === itemId));
+  const pending = $derived(running !== undefined);
+  const partial = $derived(running ? stream.get(running.id) : "");
   const lastDone = $derived(
     jobs.all.find((j) => j.kind === "chat" && j.itemId === itemId && j.status === "done")
       ?.updatedAt,
@@ -38,6 +41,11 @@
   $effect(() => {
     void lastDone;
     void reload();
+  });
+
+  $effect(() => {
+    void partial;
+    list?.scrollTo({ top: list.scrollHeight });
   });
 
   $effect(() => input?.focus());
@@ -104,7 +112,12 @@
         {/if}
       </div>
     {/each}
-    {#if pending}
+    {#if pending && partial}
+      <div class="msg assistant streaming">
+        <Markdown source={partial} />
+        <span class="cursor pulse"></span>
+      </div>
+    {:else if pending}
       <div class="msg assistant"><span class="dots mono pulse">· · ·</span></div>
     {:else if failed && messages.at(-1)?.role === "user"}
       <p class="muted mono small">Claude did not answer. Check Activity for the error.</p>
@@ -194,6 +207,14 @@
   .dots {
     letter-spacing: 0.2em;
     color: var(--ink-3);
+  }
+  .cursor {
+    display: inline-block;
+    width: 7px;
+    height: 1em;
+    vertical-align: text-bottom;
+    background: var(--ink-3);
+    margin-left: 2px;
   }
   footer {
     padding: var(--space-3) var(--space-5) var(--space-5);

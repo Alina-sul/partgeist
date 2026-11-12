@@ -3,13 +3,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
-use partgeist_core::models::JobStatus;
+use partgeist_core::jobs::Listeners;
+use partgeist_core::models::{AnalysisDecision, ItemDraft, Job, JobOutput, JobStatus};
 use partgeist_core::paths::Paths;
 use partgeist_core::Partgeist;
 
 const USAGE: &str = "usage: partgeist [--data-dir DIR] <command>
   sketch <image> <out.png>     draw the blueprint for a photo (no Claude)
-  analyze <image>              import a photo, identify it, print the proposal
+  analyze <image> [--save]     import a photo, identify it, print the proposal (--save: create the item)
+  chat <item-id> <text>        chat about an item; streams the reply
+  ask <question>               ask Claude across the whole catalogue
   search <query>               full-text search the catalogue
   categories                   print the category tree
   usage                        print Claude cost/token totals";
@@ -19,6 +22,8 @@ pub fn run(args: &[String]) -> Result<()> {
     match rest.first().map(String::as_str) {
         Some("sketch") => sketch(&rest[1..]),
         Some("analyze") => analyze(paths, &rest[1..]),
+        Some("chat") => chat(paths, &rest[1..]),
+        Some("ask") => ask(paths, &rest[1..]),
         Some("search") => search(paths, &rest[1..]),
         Some("categories") => categories(paths),
         Some("usage") => usage(paths),
@@ -34,41 +39,95 @@ fn parse_data_dir(args: &[String]) -> Result<(Paths, Vec<String>)> {
     Ok((Paths::default_root()?, args.to_vec()))
 }
 
+fn open_with_worker(paths: Paths) -> Result<Partgeist> {
+    let listeners = Listeners {
+        job: Arc::new(|job| eprintln!("job {} → {:?}", job.id, job.status)),
+        // Repaint the last line of the streamed reply in place.
+        delta: Arc::new(|d| eprint!("\r\x1b[2K{}", d.text.lines().last().unwrap_or_default())),
+    };
+    Ok(Partgeist::open(paths, listeners)?)
+}
+
+fn wait_for(app: &Partgeist, job: &Job) -> Result<Job> {
+    loop {
+        let j = app.job(&job.id)?;
+        match j.status {
+            JobStatus::Done => return Ok(j),
+            JobStatus::Failed => bail!("job failed: {}", j.error.unwrap_or_default()),
+            _ => std::thread::sleep(Duration::from_millis(400)),
+        }
+    }
+}
+
+fn print_cost(j: &Job) {
+    println!(
+        "cost ${:.4}, tokens in {} / out {}",
+        j.cost_usd.unwrap_or(0.0),
+        j.input_tokens.unwrap_or(0),
+        j.output_tokens.unwrap_or(0)
+    );
+}
+
 fn sketch(args: &[String]) -> Result<()> {
     let [input, output] = args else { bail!("sketch <image> <out.png>") };
-    let img = image_open(input)?;
+    let img = image::ImageReader::open(input)?.with_guessed_format()?.decode()?;
     partgeist_core::images::sketch(&img).save(output)?;
     println!("wrote {output}");
     Ok(())
 }
 
-fn image_open(path: &str) -> Result<image::DynamicImage> {
-    Ok(image::ImageReader::open(path)?.with_guessed_format()?.decode()?)
-}
-
 fn analyze(paths: Paths, args: &[String]) -> Result<()> {
-    let [input] = args else { bail!("analyze <image>") };
-    let app = Partgeist::open(paths, Arc::new(|job| eprintln!("job {} → {:?}", job.id, job.status)))?;
+    let Some(input) = args.first() else { bail!("analyze <image> [--save]") };
+    let save = args.get(1).map(String::as_str) == Some("--save");
+    let app = open_with_worker(paths)?;
     let image = app.import_photo(&PathBuf::from(input))?;
     println!("imported image {} (sketch: {})", image.id, image.sketch_path);
-    let job = app.start_analysis(&image.id)?;
-    loop {
-        let j = app.job(&job.id)?;
-        match j.status {
-            JobStatus::Done => {
-                println!("{}", serde_json::to_string_pretty(&j.output)?);
-                println!(
-                    "cost ${:.4}, tokens in {} / out {}",
-                    j.cost_usd.unwrap_or(0.0),
-                    j.input_tokens.unwrap_or(0),
-                    j.output_tokens.unwrap_or(0)
-                );
-                return Ok(());
-            }
-            JobStatus::Failed => bail!("analysis failed: {}", j.error.unwrap_or_default()),
-            _ => std::thread::sleep(Duration::from_millis(500)),
-        }
+    let job = wait_for(&app, &app.start_analysis(&image.id)?)?;
+    println!("{}", serde_json::to_string_pretty(&job.output)?);
+    print_cost(&job);
+    if !save {
+        return Ok(());
     }
+    let Some(JobOutput::Analysis(proposal)) = job.output.clone() else { bail!("no proposal") };
+    let decision = match proposal.existing_item_id.clone().or(proposal.local_match_id.clone()) {
+        Some(item_id) => AnalysisDecision::Merge { item_id, quantity: 1 },
+        None => AnalysisDecision::Create {
+            draft: ItemDraft {
+                title: proposal.title,
+                part_number: proposal.part_number,
+                category_id: app.category_for_path(&proposal.category_path)?.id,
+                description: proposal.description,
+                used_for: proposal.used_for,
+                identifiers: proposal.identifiers,
+                count: 1,
+            },
+        },
+    };
+    let item = app.resolve_analysis(&job.id, decision)?.context("nothing saved")?;
+    println!("saved item {} — {} (×{})", item.id, item.title, item.count);
+    Ok(())
+}
+
+fn chat(paths: Paths, args: &[String]) -> Result<()> {
+    let Some(item_id) = args.first() else { bail!("chat <item-id> <text>") };
+    let app = open_with_worker(paths)?;
+    let job = wait_for(&app, &app.send_chat(item_id, &args[1..].join(" "))?)?;
+    eprintln!();
+    if let Some(reply) = app.chat_messages(item_id)?.last() {
+        println!("{}", reply.body);
+    }
+    print_cost(&job);
+    Ok(())
+}
+
+fn ask(paths: Paths, args: &[String]) -> Result<()> {
+    let app = open_with_worker(paths)?;
+    let job = wait_for(&app, &app.ask_catalogue(&args.join(" "))?)?;
+    if let Some(JobOutput::Ask { answer, item_ids, .. }) = &job.output {
+        println!("{answer}\n\nitems: {}", item_ids.join(", "));
+    }
+    print_cost(&job);
+    Ok(())
 }
 
 fn search(paths: Paths, args: &[String]) -> Result<()> {

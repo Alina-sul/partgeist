@@ -7,9 +7,9 @@ mod output;
 mod prompts;
 pub(crate) mod runner;
 
-pub use output::{parse_cli_output, CliOutput};
+pub use output::{parse_cli_output, partial_text, CliOutput};
 pub use prompts::{
-    analysis_prompt, analysis_schema, chat_system_prompt, deep_dive_prompt, ANALYSIS_SYSTEM_PROMPT,
-    DEEP_DIVE_SYSTEM_PROMPT,
+    analysis_prompt, analysis_schema, ask_prompt, ask_schema, chat_system_prompt, deep_dive_prompt,
+    ANALYSIS_SYSTEM_PROMPT, ASK_SYSTEM_PROMPT, DEEP_DIVE_SYSTEM_PROMPT,
 };
 pub use runner::{resolve_claude_bin, spawn_detached, ClaudeCall, Tools};

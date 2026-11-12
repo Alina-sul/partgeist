@@ -7,6 +7,9 @@ import type {
   AnalysisDecision,
   Build,
   BuildItem,
+  BuildStatus,
+  ExportFormat,
+  JobDelta,
   Category,
   ChatMessage,
   Crumb,
@@ -52,6 +55,9 @@ export const setPrimaryImage = (itemId: string, imageId: string) =>
   invoke<void>("set_primary_image", { itemId, imageId });
 export const buildsUsingItem = (itemId: string) =>
   invoke<BuildUsage[]>("builds_using_item", { itemId });
+/** Attach another photo to an existing item, no identification. */
+export const addItemPhoto = (itemId: string, path: string) =>
+  invoke<ImageRecord>("add_item_photo", { itemId, path });
 
 // --- notes -------------------------------------------------------------------------------
 export const listNotes = (itemId: string) => invoke<Note[]>("list_notes", { itemId });
@@ -66,6 +72,8 @@ export const sendChat = (itemId: string, text: string) =>
   invoke<Job>("send_chat", { itemId, text });
 export const clearChat = (itemId: string) => invoke<void>("clear_chat", { itemId });
 export const requestDeepDive = (itemId: string) => invoke<Job>("request_deep_dive", { itemId });
+/** "What do I have that can…" over the whole catalogue; result is JobOutput.ask. */
+export const askCatalogue = (question: string) => invoke<Job>("ask_catalogue", { question });
 
 // --- photos & identification ---------------------------------------------------------------
 export const importPhoto = (path: string) => invoke<ImageRecord>("import_photo", { path });
@@ -86,6 +94,9 @@ export const listBuildItems = (buildId: string) =>
   invoke<BuildItem[]>("list_build_items", { buildId });
 export const setBuildItem = (buildId: string, itemId: string, quantity: number) =>
   invoke<void>("set_build_item", { buildId, itemId, quantity });
+/** "built" takes the parts out of stock; "planned" puts them back. */
+export const setBuildStatus = (id: string, status: BuildStatus) =>
+  invoke<Build>("set_build_status", { id, status });
 
 // --- jobs, usage, settings -----------------------------------------------------------------
 export const getJob = (id: string) => invoke<Job>("get_job", { id });
@@ -95,10 +106,16 @@ export const usageTotals = () => invoke<UsageTotals>("usage_totals");
 export const getSettings = () => invoke<Settings>("get_settings");
 export const saveSettings = (settings: Settings) => invoke<Settings>("save_settings", { settings });
 export const dataDir = () => invoke<string>("data_dir");
+export const exportCatalogue = (format: ExportFormat, path: string) =>
+  invoke<void>("export_catalogue", { format, path });
 
 /** Fires on every job status change (queued → running → done | failed). */
 export const onJob = (handler: (job: Job) => void): Promise<UnlistenFn> =>
   listen<Job>("job-updated", (e) => handler(e.payload));
+
+/** Fires repeatedly while a chat reply streams; `text` is the whole reply so far. */
+export const onJobDelta = (handler: (delta: JobDelta) => void): Promise<UnlistenFn> =>
+  listen<JobDelta>("job-delta", (e) => handler(e.payload));
 
 /** Turns an absolute path from an ImageRecord into a URL the webview may load. */
 export const fileUrl = (absolutePath: string) => convertFileSrc(absolutePath);
