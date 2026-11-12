@@ -1,0 +1,41 @@
+# Partgeist
+
+A quiet macOS catalogue for the electronic, musical and technical bits you keep in drawers.
+Photograph a part; Claude tells you what it is, what it is for and how to recognise it, files it
+in a category and notices when you already own one. Keep counts, notes, builds, and chat with
+Claude about any part when you want to learn more.
+
+Rust core · Tauri v2 · Svelte 5 · SQLite · Claude Code CLI (your subscription, no API key).
+
+## Run it
+
+Requirements: macOS 12+, Rust stable, Node 20+ with pnpm, and [Claude Code](https://claude.com/claude-code)
+installed and logged in (`claude` on your PATH).
+
+```sh
+cd apps/desktop
+pnpm install
+pnpm tauri dev          # development
+pnpm tauri build        # Partgeist.app + .dmg under src-tauri/target/release/bundle
+```
+
+No GUI needed to try the identification pipeline:
+
+```sh
+cargo run -q -p partgeist -- --data-dir /tmp/pg analyze path/to/photo.jpg
+```
+
+## How it saves tokens
+
+- One structured call per photo (`--json-schema`), photo downscaled to 1024 px first.
+- No tool schemas or MCP servers in the prompt (`--tools ""`, `--strict-mcp-config`).
+- Explanations and chats happen only when you click; long explanations are cached forever.
+- The "blueprint" image is drawn locally with edge detection, not by a model.
+- Every call's cost is recorded; Settings shows the running total.
+
+## Updating while jobs run
+
+Claude runs as detached subprocesses with their output on disk. Quit, rebuild, relaunch: the
+worker re-attaches to live processes and ingests anything that finished while the app was away.
+
+See `docs/PLAN.md` for scope and architecture and `CLAUDE.md` for contributor rules.
