@@ -2,6 +2,12 @@
 
 Short log of choices that are not obvious from the code. Newest first.
 
+## 2026-11-13 — Local duplicate match requires the same numbers
+Title similarity alone matched "1 µF 100 V" to the 47 µF 63 V capacitor (same words, other
+values), so every correction brought back the same "you already have this" card while
+Claude's own reading was right. `local_match` now also requires the digit runs of both titles
+to agree, and the match card shows what Claude read so a wrong match is visible at once.
+
 ## 2026-11-13 — "Claude is wrong?" on the review card
 A wrong match (a tray of black capacitors matched to the blue 47 µF one) needs a cheap way
 back. The review card takes a one-line note and queues a new `analyze` job on the same photos

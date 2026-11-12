@@ -155,6 +155,7 @@
       <div class="match">
         <div>
           <div class="label">{t("review.haveIt")}</div>
+          <div class="muted small" dir="auto">{t("review.claudeRead", { title: p.title })}</div>
           <a class="serif" href={href(`/i/${existing.id}`)} dir="auto">{existing.title}</a>
           <span class="mono muted">{` ×${existing.count}`}</span>
         </div>
@@ -285,6 +286,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+  }
+  .small {
+    font-size: var(--size-0);
+    margin-bottom: var(--space-2);
   }
   .two {
     display: grid;
