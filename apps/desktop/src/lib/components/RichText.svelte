@@ -11,23 +11,38 @@
   const paragraphs = $derived(parseRich(text));
 </script>
 
-<div class="prose" dir="auto">
+<ul class="prose points" dir="auto">
   {#each paragraphs as runs, i (i)}
-    <p>
+    <li>
       {#each runs as run, j (j)}
         {#if run.term}<span class="term"
-            >{run.text}{#if onask}<span class="pop"
-                ><button class="bubble mono" onclick={() => onask(run.text)}
-                  >{t("term.ask", { term: run.text })}</button
-                ></span
-              >{/if}</span
+            >{run.text}<span class="pop"
+              ><span class="bubble" dir="auto"
+                >{#if run.hint}<span class="hint">{run.hint}</span>{/if}{#if onask}<button
+                    class="link mono ask"
+                    onclick={() => onask(run.text)}
+                    >{t(run.hint ? "term.more" : "term.ask", { term: run.text })}</button
+                  >{/if}</span
+              ></span
+            ></span
           >{:else}{run.text}{/if}
       {/each}
-    </p>
+    </li>
   {/each}
-</div>
+</ul>
 
 <style>
+  .points {
+    list-style: circle;
+    margin: 0;
+    padding-inline-start: 1.2em;
+  }
+  .points li + li {
+    margin-top: var(--space-2);
+  }
+  .points li::marker {
+    color: var(--ink-3);
+  }
   .term {
     position: relative;
     color: var(--accent);
@@ -42,22 +57,24 @@
     padding-bottom: 4px;
     z-index: 2;
   }
-  .term:hover .pop,
-  .term:focus-within .pop {
+  .term:hover .pop {
     display: block;
   }
   .bubble {
-    font-size: var(--size-0);
-    white-space: nowrap;
-    background: var(--paper);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: max-content;
+    max-width: 320px;
+    font-size: var(--size-1);
+    line-height: 1.4;
     color: var(--ink);
+    background: var(--paper);
     border: var(--border);
-    padding: 3px 8px;
-    cursor: pointer;
+    padding: 6px 10px;
   }
-  .bubble:hover {
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-color: var(--accent);
+  .ask {
+    font-size: var(--size-0);
+    align-self: flex-start;
   }
 </style>

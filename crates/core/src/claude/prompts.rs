@@ -5,7 +5,7 @@ use crate::models::{Category, Item, ItemSummary, Language};
 pub const ANALYSIS_SYSTEM_PROMPT: &str = "You identify electronic, audio and technical parts from photos for a beginner's parts catalogue. Be precise, plain-spoken and brief. Never invent part numbers you cannot read. The owner knows nothing about electronics: for every electronic component, module, chip or board always fill description AND used_for. For self-explanatory everyday objects (hand tools, plain cables, screws) keep description to one sentence and set used_for to null.";
 
 /// Appended to every prompt that writes item text. Marked terms become hover-to-ask links in the UI.
-pub const STYLE_RULE: &str = " Writing style: for an amateur who likes technology. Short simple sentences; professional terms are welcome but explain each in a few words the first time. Split description and used_for into short paragraphs (1-3 sentences each) separated by a blank line. Wrap each technical term a beginner may not know in double square brackets the first time it appears, e.g. [[ripple]] or [[polarity]], at most 6 per field. No other markdown.";
+pub const STYLE_RULE: &str = " Writing style: for an amateur who likes technology. Short simple sentences; professional terms are welcome but explain each in a few words the first time. Split description and used_for into short paragraphs (1-3 sentences each) separated by a blank line. Mark each technical term a beginner may not know, the first time it appears, as [[term|explanation in up to 12 words]], e.g. [[ripple|small leftover wobble in a DC voltage]]; put the explanation only inside the marker, never again in the sentence. At most 6 per field. No other markdown.";
 
 pub fn analysis_system_prompt() -> String {
     format!("{ANALYSIS_SYSTEM_PROMPT}{STYLE_RULE}")
@@ -32,7 +32,7 @@ pub fn language_rule(lang: Language) -> &'static str {
     }
 }
 
-pub const TRANSLATE_SYSTEM_PROMPT: &str = "You translate short parts-catalogue entries for a beginner. Keep part numbers, pin names, units, values and brand names exactly as written. Natural, plain wording. Keep the blank lines between paragraphs and the [[term]] markers, translating the term inside them. Respond with the JSON object only.";
+pub const TRANSLATE_SYSTEM_PROMPT: &str = "You translate short parts-catalogue entries for a beginner. Keep part numbers, pin names, units, values and brand names exactly as written. Natural, plain wording. Keep the blank lines between paragraphs and the [[term|explanation]] markers, translating both parts inside them. Respond with the JSON object only.";
 
 /// JSON Schema for a translated item card.
 pub fn translate_schema() -> serde_json::Value {

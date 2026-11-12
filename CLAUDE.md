@@ -44,8 +44,8 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg ask "what can blink an LED"  # a
 - **Jobs are durable.** Never do Claude work inline in a command; insert a job and let the
   worker (`jobs/mod.rs`) run it. Job outputs are ingested in `jobs/ingest.rs`.
 - **Constants** go in `crates/core/src/config.rs`; CSS constants in `styles/tokens.css`.
-- **Item text is beginner prose with `[[term]]` markers** (`claude::STYLE_RULE`). The UI renders
-  it with `RichText.svelte` (paragraphs + hover-to-ask terms); strip markers with `richtext.plain`
+- **Item text is beginner prose with `[[term|hint]]` markers** (`claude::STYLE_RULE`). The UI renders
+  it with `RichText.svelte` (paragraphs; hover shows the hint, then offers to ask Claude); strip markers with `richtext.plain`
   anywhere else. Never add other markup to description/used_for.
 - **Every UI string goes through `src/lib/i18n`** (`t("key")`, dictionaries `en.ts` + `he.ts` with
   identical keys). Layout uses logical CSS properties (`inline-start`, not `left`) so RTL works.

@@ -59,7 +59,6 @@
     void i18n.lang;
     editing = false;
     chatOpen = false;
-    seenTranslation = undefined;
     void load();
   });
 
@@ -75,7 +74,6 @@
   );
 
   // Translation: asked once per (item, language); the job reloads the page when it lands.
-  let translateJobId = $state<string | null>(null);
   let askedFor = $state("");
   $effect(() => {
     if (!item || item.language === i18n.lang || item.display) return;
@@ -86,33 +84,11 @@
   });
   async function translate() {
     const j = await run(requestTranslation(id));
-    if (j) {
-      jobs.put(j);
-      translateJobId = j.id;
-    }
+    if (j) jobs.put(j);
   }
-  const translateJobs = $derived(jobs.all.filter((j) => j.kind === "translate" && j.itemId === id));
-  const translating = $derived(
-    translateJobs.some((j) => j.status === "queued" || j.status === "running"),
-  );
-  const translateError = $derived(
-    translating || !translateJobId
-      ? null
-      : (translateJobs.find((j) => j.id === translateJobId && j.status === "failed")?.error ??
-          null),
-  );
-  let seenTranslation = $state<string | null | undefined>(undefined);
-  $effect(() => {
-    const done = translateJobs.find((j) => j.status === "done");
-    const key = done ? `${done.id}:${done.updatedAt}` : null;
-    if (seenTranslation === undefined) seenTranslation = key;
-    else if (key !== seenTranslation) {
-      seenTranslation = key;
-      if (key) void load();
-    }
-  });
 
-  // Blueprint and rewrite jobs: show progress, reload once they land.
+  // Jobs that change this item: show progress, reload once they land.
+  const translation = watchJobs("translate", () => id, load);
   const sketch = watchJobs("sketch", () => id, load);
   const rewrite = watchJobs(
     "rewrite",
@@ -131,6 +107,12 @@
   async function simplify() {
     const j = await run(requestRewrite(id));
     if (j) jobs.put(j);
+  }
+
+  /** Manual safety net: refetch the item and ask again for a missing translation. */
+  function refresh() {
+    askedFor = "";
+    void load();
   }
 
   function askAbout(term: string) {
@@ -206,11 +188,11 @@
               <span class="label pulse">{t("item.simplifying")}</span>
             {:else if rewrite.error}
               <span class="label err">{rewrite.error}</span>
-            {:else if translating}
+            {:else if translation.pending}
               <span class="label pulse">{t("item.translating")}</span>
-            {:else if translateError}
+            {:else if translation.error}
               <span class="label err">
-                {t("item.translateFailed", { error: translateError })}
+                {t("item.translateFailed", { error: translation.error })}
                 <button class="link" onclick={translate}>{t("item.translateRetry")}</button>
               </span>
             {/if}
@@ -225,6 +207,7 @@
             <button class="link" onclick={simplify} disabled={rewrite.pending}
               >{t("item.simplify")}</button
             >
+            <button class="link" onclick={refresh}>{t("common.refresh")}</button>
             {#if confirmDelete}
               <Confirm
                 message={t("item.deleteQ")}
