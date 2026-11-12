@@ -19,6 +19,11 @@ pub fn retry_job(core: State<Core>, id: String) -> Result<Job, String> {
 }
 
 #[tauri::command]
+pub fn cancel_job(core: State<Core>, id: String) -> Result<Job, String> {
+    core.cancel_job(&id).map_err(err)
+}
+
+#[tauri::command]
 pub fn usage_totals(core: State<Core>) -> Result<UsageTotals, String> {
     core.usage().map_err(err)
 }

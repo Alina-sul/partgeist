@@ -8,6 +8,7 @@
     requestRewrite,
     requestSketch,
     requestTranslation,
+    retryJob,
     updateItem,
     type BuildUsage,
   } from "$lib/api";
@@ -84,6 +85,12 @@
   });
   async function translate() {
     const j = await run(requestTranslation(id));
+    if (j) jobs.put(j);
+  }
+
+  async function retry(jobId: string | null) {
+    if (!jobId) return;
+    const j = await run(retryJob(jobId));
     if (j) jobs.put(j);
   }
 
@@ -181,13 +188,25 @@
             {#if rewrite.pending}
               <span class="label pulse">{t("item.simplifying")}</span>
             {:else if rewrite.error}
-              <span class="label err">{rewrite.error}</span>
+              <span class="label err">
+                {t("item.rewriteFailed", { error: rewrite.error })}
+                <button class="link" onclick={() => retry(rewrite.failedId)}
+                  >{t("common.tryAgain")}</button
+                >
+                <button class="link" onclick={() => rewrite.dismiss()}>{t("common.dismiss")}</button
+                >
+              </span>
             {:else if translation.pending}
               <span class="label pulse">{t("item.translating")}</span>
             {:else if translation.error}
               <span class="label err">
                 {t("item.translateFailed", { error: translation.error })}
-                <button class="link" onclick={translate}>{t("item.translateRetry")}</button>
+                <button class="link" onclick={() => retry(translation.failedId)}
+                  >{t("common.tryAgain")}</button
+                >
+                <button class="link" onclick={() => translation.dismiss()}
+                  >{t("common.dismiss")}</button
+                >
               </span>
             {/if}
           </header>

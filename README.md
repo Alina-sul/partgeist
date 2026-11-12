@@ -29,7 +29,7 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg analyze path/to/photo.jpg
 
 ## How it saves tokens
 
-- One structured call per photo (`--json-schema`), photo downscaled to 1024 px and sent inline
+- One structured call per part (`--json-schema`); one or more photos, each downscaled to 1024 px and sent inline
   as an image block: about 4.8k input tokens, ≈ $0.02 on Sonnet. One more text-only call draws
   the SVG blueprint (≈ $0.035), once per item.
 - No tool schemas, MCP servers or Claude Code's default agent prompt in the call

@@ -65,7 +65,7 @@ pub fn language_rule(lang: Language) -> &'static str {
     }
 }
 
-pub const TRANSLATE_SYSTEM_PROMPT: &str = "You translate short parts-catalogue entries for a beginner. Keep part numbers, pin names, units, values and brand names exactly as written. Natural, plain wording. Keep the blank lines between paragraphs and the [[term|explanation]] markers, translating both parts inside them. Respond with the JSON object only.";
+pub const TRANSLATE_SYSTEM_PROMPT: &str = "You translate short parts-catalogue entries for a beginner. Keep part numbers, pin names, units, values and brand names exactly as written. Natural, plain wording. Keep the blank lines between paragraphs and the [[term|explanation]] markers, translating both parts inside them. Put each marker around the term where it naturally lands in the translated sentence, even at its start; never repeat a term in parentheses just to carry a marker. Respond with the JSON object only.";
 
 /// JSON Schema for a translated item card.
 pub fn translate_schema() -> serde_json::Value {
@@ -116,10 +116,14 @@ pub fn analysis_schema() -> serde_json::Value {
     })
 }
 
-/// User prompt for identification; the photo travels alongside as an image content block.
-pub fn analysis_prompt(categories: &[Category], existing: &[ItemSummary]) -> String {
+/// User prompt for identification; the photos travel alongside as image content blocks.
+pub fn analysis_prompt(categories: &[Category], existing: &[ItemSummary], photos: usize) -> String {
     let mut s = String::with_capacity(2048);
-    s.push_str("Identify the part in the photo.\n");
+    if photos > 1 {
+        s.push_str(&format!("Identify the part shown in these {photos} photos: different views of the same part, so combine every marking you can read.\n"));
+    } else {
+        s.push_str("Identify the part in the photo.\n");
+    }
     if categories.is_empty() {
         s.push_str("\nThe catalogue has no categories yet; propose a path.\n");
     } else {

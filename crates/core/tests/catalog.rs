@@ -1,7 +1,8 @@
 mod common;
 
 use partgeist_core::models::{
-    AnalysisDecision, BuildStatus, ExportFormat, ItemDraft, ItemText, JobKind, Language, NoteSource,
+    AnalysisDecision, BuildStatus, ExportFormat, ItemDraft, ItemText, JobKind, JobStatus, Language,
+    NoteSource,
 };
 
 fn draft(app: &partgeist_core::Partgeist, title: &str) -> ItemDraft {
@@ -84,7 +85,7 @@ fn staged_photo_is_removed_on_merge_and_sketch_is_queued_once() {
 
     let staged = app.import_photo(&photo).unwrap();
     assert!(std::path::Path::new(&staged).starts_with(app.paths().photos_dir()));
-    let job = app.start_analysis(&staged).unwrap();
+    let job = app.start_analysis(std::slice::from_ref(&staged)).unwrap();
     assert_eq!(job.photo_path.as_deref(), Some(staged.as_str()));
 
     let existing = app.db().insert_item(&draft(&app, "NE555 timer IC")).unwrap();
@@ -100,7 +101,7 @@ fn staged_photo_is_removed_on_merge_and_sketch_is_queued_once() {
     assert_eq!(sketches[0].item_id.as_deref(), Some(existing.id.as_str()));
 
     app.db().set_sketch_path(&existing.id, "/tmp/x.svg").unwrap();
-    let job = app.start_analysis(&app.import_photo(&photo).unwrap()).unwrap();
+    let job = app.start_analysis(&[app.import_photo(&photo).unwrap()]).unwrap();
     app.resolve_analysis(&job.id, AnalysisDecision::Merge { item_id: existing.id.clone(), quantity: 1 })
         .unwrap();
     let sketches = app.recent_jobs(10).unwrap().into_iter().filter(|j| j.kind == JobKind::Sketch).count();
@@ -114,7 +115,7 @@ fn creating_an_item_queues_its_blueprint_and_discard_deletes_the_photo() {
     common::fake_photo(&photo);
 
     let staged = app.import_photo(&photo).unwrap();
-    let job = app.start_analysis(&staged).unwrap();
+    let job = app.start_analysis(std::slice::from_ref(&staged)).unwrap();
     let item = app
         .resolve_analysis(&job.id, AnalysisDecision::Create { draft: draft(&app, "NE555 timer IC") })
         .unwrap()
@@ -125,7 +126,7 @@ fn creating_an_item_queues_its_blueprint_and_discard_deletes_the_photo() {
     assert!(!std::path::Path::new(&staged).exists());
 
     let staged = app.import_photo(&photo).unwrap();
-    let job = app.start_analysis(&staged).unwrap();
+    let job = app.start_analysis(std::slice::from_ref(&staged)).unwrap();
     assert!(app.resolve_analysis(&job.id, AnalysisDecision::Discard).unwrap().is_none());
     assert!(!std::path::Path::new(&staged).exists());
 }
@@ -298,4 +299,36 @@ fn rewrite_replaces_source_text_and_drops_translations() {
     assert_eq!(it.used_for.as_deref(), Some("Blinking an LED."));
     assert!(!app.db().has_translation(&item.id, Language::He).unwrap(), "stale translation dropped");
     assert_eq!(app.search("capacitor").unwrap().len(), 1, "search index follows the new text");
+}
+
+#[test]
+fn several_photos_make_one_job_and_all_are_removed_on_resolve() {
+    let (dir, app) = common::app();
+    let a = dir.path().join("front.png");
+    let b = dir.path().join("back.png");
+    common::fake_photo(&a);
+    common::fake_photo(&b);
+    let staged = vec![app.import_photo(&a).unwrap(), app.import_photo(&b).unwrap()];
+    let job = app.start_analysis(&staged).unwrap();
+    assert_eq!(job.photo_path.as_deref(), Some(staged[0].as_str()), "first photo is the thumbnail");
+    app.resolve_analysis(&job.id, AnalysisDecision::Discard).unwrap();
+    assert!(staged.iter().all(|p| !std::path::Path::new(p).exists()), "every staged photo deleted");
+    assert!(app.start_analysis(&[]).is_err());
+
+    let loose = app.import_photo(&a).unwrap();
+    app.discard_photo(&loose).unwrap();
+    assert!(!std::path::Path::new(&loose).exists());
+    assert!(app.discard_photo(a.to_str().unwrap()).is_err(), "only staged photos can be discarded");
+}
+
+#[test]
+fn cancelling_a_queued_job_marks_it_failed_and_retry_requeues_it() {
+    let (_d, app) = common::app();
+    let item = app.db().insert_item(&draft(&app, "NE555 timer IC")).unwrap();
+    let job = app.request_sketch(&item.id).unwrap();
+    let cancelled = app.cancel_job(&job.id).unwrap();
+    assert_eq!(cancelled.status, JobStatus::Failed);
+    assert_eq!(cancelled.error.as_deref(), Some("cancelled"));
+    assert_eq!(app.cancel_job(&job.id).unwrap().status, JobStatus::Failed, "idempotent");
+    assert_eq!(app.retry_job(&job.id).unwrap().status, JobStatus::Queued);
 }

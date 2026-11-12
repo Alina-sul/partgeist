@@ -99,19 +99,32 @@ impl Partgeist {
         Ok(images::stage_photo(&self.paths, source)?.to_string_lossy().into_owned())
     }
 
-    pub fn start_analysis(&self, photo_path: &str) -> Result<Job> {
-        if !Path::new(photo_path).is_file() {
-            return Err(Error::Invalid(format!("photo not found: {photo_path}")));
+    /// Removes a staged photo the user dropped from the tray without identifying it.
+    pub fn discard_photo(&self, path: &str) -> Result<()> {
+        if !Path::new(path).starts_with(self.paths.photos_dir()) {
+            return Err(Error::Invalid("not a staged photo".into()));
         }
-        let model = self.db.settings()?.model_analyze;
-        let input = serde_json::to_value(AnalyzeInput { photo_path: photo_path.into(), model })?;
-        self.db.insert_job(JobKind::Analyze, None, Some(photo_path), &input)
+        let _ = std::fs::remove_file(path);
+        Ok(())
     }
 
-    /// Applies the user's decision and removes the staged photo. Creating an item (or merging
+    /// One identification for one part, from one or more staged photos of it.
+    pub fn start_analysis(&self, photo_paths: &[String]) -> Result<Job> {
+        let Some(first) = photo_paths.first() else {
+            return Err(Error::Invalid("no photos".into()));
+        };
+        if let Some(missing) = photo_paths.iter().find(|p| !Path::new(p).is_file()) {
+            return Err(Error::Invalid(format!("photo not found: {missing}")));
+        }
+        let model = self.db.settings()?.model_analyze;
+        let input = serde_json::to_value(AnalyzeInput { photo_paths: photo_paths.to_vec(), model })?;
+        self.db.insert_job(JobKind::Analyze, None, Some(first), &input)
+    }
+
+    /// Applies the user's decision and removes the staged photos. Creating an item (or merging
     /// into one that has no blueprint yet) queues the sketch job.
     pub fn resolve_analysis(&self, job_id: &str, decision: AnalysisDecision) -> Result<Option<Item>> {
-        let job = self.db.get_job(job_id)?;
+        let row = self.db.get_job_row(job_id)?;
         let result = match decision {
             AnalysisDecision::Create { draft } => {
                 let item = self.db.insert_item(&draft)?;
@@ -127,8 +140,10 @@ impl Partgeist {
             }
             AnalysisDecision::Discard => None,
         };
-        if let Some(photo) = &job.photo_path {
-            let _ = std::fs::remove_file(photo);
+        if let Ok(input) = serde_json::from_value::<AnalyzeInput>(row.input) {
+            for photo in input.photo_paths {
+                let _ = std::fs::remove_file(photo);
+            }
         }
         Ok(result)
     }
@@ -303,6 +318,15 @@ impl Partgeist {
     }
     pub fn retry_job(&self, id: &str) -> Result<Job> {
         self.db.requeue_job(id)
+    }
+    /// Stops a queued or running job (kills the `claude` process group) and marks it failed.
+    pub fn cancel_job(&self, id: &str) -> Result<Job> {
+        let row = self.db.get_job_row(id)?;
+        if let Some(pid) = row.pid {
+            crate::claude::runner::kill_group(pid);
+        }
+        self.db.mark_job_cancelled(id)?;
+        self.db.get_job(id)
     }
     pub fn usage(&self) -> Result<UsageTotals> {
         self.db.usage_totals()

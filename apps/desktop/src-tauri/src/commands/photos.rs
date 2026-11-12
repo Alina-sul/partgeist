@@ -12,8 +12,13 @@ pub fn import_photo(core: State<Core>, path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn start_analysis(core: State<Core>, photo_path: String) -> Result<Job, String> {
-    core.start_analysis(&photo_path).map_err(err)
+pub fn start_analysis(core: State<Core>, photo_paths: Vec<String>) -> Result<Job, String> {
+    core.start_analysis(&photo_paths).map_err(err)
+}
+
+#[tauri::command]
+pub fn discard_photo(core: State<Core>, path: String) -> Result<(), String> {
+    core.discard_photo(&path).map_err(err)
 }
 
 #[tauri::command]

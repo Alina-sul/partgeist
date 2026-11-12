@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { addNote, clearChat, listChat, sendChat } from "$lib/api";
+  import { addNote, cancelJob, clearChat, listChat, retryJob, sendChat } from "$lib/api";
+  import { untrack } from "svelte";
   import { usd } from "$lib/format";
   import { t } from "$lib/i18n/index.svelte";
 
@@ -32,9 +33,10 @@
     jobs.all.find((j) => j.kind === "chat" && j.itemId === itemId && j.status === "done")
       ?.updatedAt,
   );
-  const failed = $derived(
-    jobs.all.find((j) => j.kind === "chat" && j.itemId === itemId)?.status === "failed",
-  );
+  const failedJob = $derived.by(() => {
+    const last = jobs.all.find((j) => j.kind === "chat" && j.itemId === itemId);
+    return last?.status === "failed" ? last : null;
+  });
 
   async function reload() {
     const m = await run(listChat(itemId));
@@ -54,9 +56,25 @@
 
   $effect(() => input?.focus());
 
+  // Send the seeded question once per value; untracked so job state changes cannot resend it.
+  let sentSeed: string | null = null;
   $effect(() => {
-    if (seed) void send(seed);
+    const s = seed;
+    if (!s || s === sentSeed) return;
+    sentSeed = s;
+    untrack(() => void send(s));
   });
+
+  async function stop() {
+    if (!running) return;
+    const j = await run(cancelJob(running.id));
+    if (j) jobs.put(j);
+  }
+
+  async function retryLast() {
+    const j = failedJob ? await run(retryJob(failedJob.id)) : undefined;
+    if (j) jobs.put(j);
+  }
 
   async function send(body = text.trim()) {
     if (!body || pending) return;
@@ -123,8 +141,11 @@
       </div>
     {:else if pending}
       <div class="msg assistant"><span class="dots mono pulse">· · ·</span></div>
-    {:else if failed && messages.at(-1)?.role === "user"}
-      <p class="muted mono small">{t("chat.noAnswer")}</p>
+    {:else if failedJob && messages.at(-1)?.role === "user"}
+      <p class="muted mono small">
+        {failedJob.error === "cancelled" ? t("chat.stopped") : t("chat.noAnswer")}
+        <button class="link" onclick={retryLast}>{t("common.tryAgain")}</button>
+      </p>
     {/if}
   </div>
 
@@ -151,9 +172,13 @@
         </button>
         <span class="label">{t("chat.hint")}</span>
       {/if}
-      <button class="btn btn-primary" onclick={() => send()} disabled={!text.trim() || pending}
-        >{t("chat.send")}</button
-      >
+      {#if pending}
+        <button class="btn" onclick={stop}>{t("chat.stop")}</button>
+      {:else}
+        <button class="btn btn-primary" onclick={() => send()} disabled={!text.trim()}
+          >{t("chat.send")}</button
+        >
+      {/if}
     </div>
   </footer>
 </aside>

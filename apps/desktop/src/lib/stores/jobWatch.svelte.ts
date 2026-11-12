@@ -8,7 +8,9 @@ import { jobs } from "./jobs.svelte";
 export function watchJobs(kind: JobKind, itemId: () => string, ondone: () => void) {
   const mine = $derived(jobs.all.filter((j) => j.kind === kind && j.itemId === itemId()));
   const pending = $derived(mine.some((j) => j.status === "queued" || j.status === "running"));
-  const error = $derived(pending ? null : (mine.find((j) => j.status === "failed")?.error ?? null));
+  const failed = $derived(pending ? undefined : mine.find((j) => j.status === "failed"));
+  let dismissed = $state<string | null>(null);
+  const error = $derived(failed && failed.id !== dismissed ? (failed.error ?? "") : null);
   // Done jobs already accounted for; a fresh set per item so old jobs never count as new.
   let seen: { id: string; done: Set<string> } | null = null;
   $effect(() => {
@@ -29,6 +31,13 @@ export function watchJobs(kind: JobKind, itemId: () => string, ondone: () => voi
     },
     get error() {
       return error;
+    },
+    /** Id of the failed job behind `error`, for retrying it. */
+    get failedId() {
+      return failed?.id ?? null;
+    },
+    dismiss() {
+      dismissed = failed?.id ?? null;
     },
   };
 }

@@ -9,7 +9,7 @@ use partgeist_core::paths::Paths;
 use partgeist_core::Partgeist;
 
 const USAGE: &str = "usage: partgeist [--data-dir DIR] <command>
-  analyze <image> [--save]     identify a photo, print the proposal (--save: create the item + draw its blueprint)
+  analyze <image>... [--save]  identify one part from 1+ photos (--save: create the item + draw its blueprint)
   sketch <item-id>             (re)draw an item's SVG blueprint with Claude
   translate <item-id>          translate an item into the UI language from settings
   rewrite <item-id>            rewrite an item's text in the beginner style
@@ -113,11 +113,14 @@ fn translate(paths: Paths, args: &[String]) -> Result<()> {
 }
 
 fn analyze(paths: Paths, args: &[String]) -> Result<()> {
-    let Some(input) = args.first() else { bail!("analyze <image> [--save]") };
-    let save = args.get(1).map(String::as_str) == Some("--save");
+    let save = args.iter().any(|a| a == "--save");
+    let inputs: Vec<&String> = args.iter().filter(|a| *a != "--save").collect();
+    if inputs.is_empty() {
+        bail!("analyze <image>... [--save]")
+    }
     let app = open_with_worker(paths)?;
-    let photo = app.import_photo(&PathBuf::from(input))?;
-    let job = wait_for(&app, &app.start_analysis(&photo)?)?;
+    let photos = inputs.iter().map(|p| app.import_photo(&PathBuf::from(p))).collect::<Result<Vec<_>, _>>()?;
+    let job = wait_for(&app, &app.start_analysis(&photos)?)?;
     println!("{}", serde_json::to_string_pretty(&job.output)?);
     print_cost(&job);
     if !save {
