@@ -130,8 +130,6 @@
     background: none;
     padding: 4px 12px;
     font-size: var(--size-0);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     cursor: pointer;
     color: var(--ink-2);
   }

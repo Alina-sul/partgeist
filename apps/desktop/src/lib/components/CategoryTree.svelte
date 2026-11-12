@@ -197,9 +197,6 @@
   .root {
     margin-top: 2px;
   }
-  .root .name {
-    font-weight: 500;
-  }
   .child {
     padding-left: 26px;
   }

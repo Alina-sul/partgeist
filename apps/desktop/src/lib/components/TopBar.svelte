@@ -41,7 +41,6 @@
     align-items: center;
     gap: 8px;
     font-size: var(--size-0);
-    letter-spacing: 0.04em;
     overflow: hidden;
     white-space: nowrap;
   }
