@@ -48,10 +48,10 @@ Chat does not resume the identification session (that would re-read ~1 000 image
 turn). The item card (~200 tokens) is the entire system prompt (`--system-prompt` replaces Claude Code's default, measured at ~19k input tokens per call before the switch); `--resume` carries the
 conversation.
 
-## 2026-11-12 — Single mono font, periwinkle accent
+## 2026-11-12 — Single mono font, violet accent
 Alina reviewed the installed app: the serif/sans mix read as busy and the oxide orange felt
 dated. Everything is now set in JetBrains Mono (the only bundled family) and the one accent is
-a calm periwinkle. Sizes were pulled down a step because mono runs wide.
+an electric violet (periwinkle was tried first and read as pale). Sizes were pulled down a step because mono runs wide.
 
 ## 2026-11-12 — Tauri v2 + Svelte 5 over pure-Rust UI
 Typography-led minimal design (mono type, 1 px borders, bundled web fonts, markdown chat) is
