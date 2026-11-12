@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { categoryForPath, fileUrl, getItem, resolveAnalysis } from "$lib/api";
+  import { categoryForPath, fileUrl, getItem, reidentify, resolveAnalysis } from "$lib/api";
   import { untrack } from "svelte";
   import { pct } from "$lib/format";
   import { categoryLabel } from "$lib/i18n/categories";
@@ -8,7 +8,7 @@
   import { href } from "$lib/router.svelte";
   import { categories } from "$lib/stores/categories.svelte";
   import { run } from "$lib/stores/toast.svelte";
-  import type { AnalysisProposal, Item } from "$lib/types";
+  import type { AnalysisProposal, Item, Job } from "$lib/types";
   import CategorySelect from "./CategorySelect.svelte";
   import ColorField from "./ColorField.svelte";
   import Swatch from "./Swatch.svelte";
@@ -18,8 +18,12 @@
     photoPaths: string[];
     proposal: AnalysisProposal;
     ondone: (item: Item | null) => void;
+    /** A fresh identification was queued for the same photos; the card is replaced by it. */
+    onretry: (job: Job) => void;
   }
-  let { jobId, photoPaths, proposal, ondone }: Props = $props();
+  let { jobId, photoPaths, proposal, ondone, onretry }: Props = $props();
+  let correcting = $state(false);
+  let note = $state("");
 
   // Editable copy of Claude's proposal; the proposal itself never changes after the job ends.
   const p = untrack(() => proposal);
@@ -90,6 +94,13 @@
     }
   }
 
+  async function again() {
+    busy = true;
+    const job = await run(reidentify(jobId, note.trim()));
+    busy = false;
+    if (job) onretry(job);
+  }
+
   async function discard() {
     busy = true;
     const r = await run(resolveAnalysis(jobId, { type: "discard" }));
@@ -115,7 +126,30 @@
   <div class="form">
     <div class="head">
       <span class="label">{t("review.head", { pct: pct(proposal.confidence) })}</span>
+      {#if !correcting}
+        <button class="link" onclick={() => (correcting = true)}>{t("review.wrong")}</button>
+      {/if}
     </div>
+
+    {#if correcting}
+      <div class="correct">
+        <textarea
+          class="textarea"
+          dir="auto"
+          rows="2"
+          placeholder={t("review.wrongPlaceholder")}
+          bind:value={note}
+        ></textarea>
+        <div class="row">
+          <button class="btn btn-primary" onclick={again} disabled={busy || !note.trim()}
+            >{t("review.again")}</button
+          >
+          <button class="btn btn-quiet" onclick={() => (correcting = false)}
+            >{t("common.cancel")}</button
+          >
+        </div>
+      </div>
+    {/if}
 
     {#if existing && !forceNew}
       <div class="match">
@@ -239,6 +273,18 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .correct {
+    border-inline-start: 2px solid var(--accent);
+    padding-inline-start: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
   }
   .two {
     display: grid;

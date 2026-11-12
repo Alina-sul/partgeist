@@ -9,6 +9,16 @@ pub struct AnalyzeInput {
     /// Staged, downscaled photos of one part (see `images::stage_photo`); the first is the job's thumbnail.
     pub photo_paths: Vec<String>,
     pub model: String,
+    /// Set when the owner rejected an earlier answer for these photos.
+    #[serde(default)]
+    pub correction: Option<Correction>,
+}
+
+/// What the owner said was wrong with the previous identification.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Correction {
+    pub previous_title: String,
+    pub note: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

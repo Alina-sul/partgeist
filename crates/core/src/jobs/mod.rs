@@ -27,7 +27,7 @@ use crate::paths::Paths;
 use crate::{Error, Result};
 
 pub use inputs::{
-    AnalyzeInput, AskInput, ChatInput, DeepDiveInput, RewriteInput, SketchInput, TranslateInput,
+    AnalyzeInput, AskInput, ChatInput, Correction, DeepDiveInput, RewriteInput, SketchInput, TranslateInput,
 };
 
 /// Called with the job after every status change (used by the UI layer to emit events).
@@ -215,7 +215,12 @@ impl Worker {
         let categories = self.db.list_categories()?;
         let existing = self.db.list_item_summaries(DEDUP_CATALOG_CAP)?;
         let mut call = Self::one_shot(
-            claude::analysis_prompt(&categories, &existing, input.photo_paths.len()),
+            claude::analysis_prompt(
+                &categories,
+                &existing,
+                input.photo_paths.len(),
+                input.correction.as_ref(),
+            ),
             with_language(&claude::analysis_system_prompt(), lang),
             input.model,
             ANALYZE_MAX_TURNS,

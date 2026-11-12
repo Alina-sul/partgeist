@@ -17,6 +17,11 @@ pub fn start_analysis(core: State<Core>, photo_paths: Vec<String>) -> Result<Job
 }
 
 #[tauri::command]
+pub fn reidentify(core: State<Core>, job_id: String, note: String) -> Result<Job, String> {
+    core.reidentify(&job_id, &note).map_err(err)
+}
+
+#[tauri::command]
 pub fn discard_photo(core: State<Core>, path: String) -> Result<(), String> {
     core.discard_photo(&path).map_err(err)
 }

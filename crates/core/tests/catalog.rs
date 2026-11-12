@@ -332,3 +332,20 @@ fn cancelling_a_queued_job_marks_it_failed_and_retry_requeues_it() {
     assert_eq!(app.cancel_job(&job.id).unwrap().status, JobStatus::Failed, "idempotent");
     assert_eq!(app.retry_job(&job.id).unwrap().status, JobStatus::Queued);
 }
+
+#[test]
+fn reidentify_queues_a_new_job_on_the_same_photos_with_the_note() {
+    let (dir, app) = common::app();
+    let photo = dir.path().join("photo.png");
+    common::fake_photo(&photo);
+    let staged = app.import_photo(&photo).unwrap();
+    let first = app.start_analysis(std::slice::from_ref(&staged)).unwrap();
+    assert!(app.reidentify(&first.id, "  ").is_err(), "a note is required");
+    let again = app.reidentify(&first.id, "wrong colour").unwrap();
+    assert_ne!(again.id, first.id);
+    assert_eq!(again.kind, JobKind::Analyze);
+    assert_eq!(again.photo_path.as_deref(), Some(staged.as_str()));
+    assert!(std::path::Path::new(&staged).exists(), "photos survive until the new job is resolved");
+    let input: serde_json::Value = app.db().get_job_row(&again.id).unwrap().input;
+    assert_eq!(input["correction"]["note"], "wrong colour");
+}

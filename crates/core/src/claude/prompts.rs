@@ -1,5 +1,6 @@
 //! Prompt text lives here, nowhere else. Keep it short: every token is paid on every call.
 
+use crate::jobs::Correction;
 use crate::models::{Category, Item, ItemSummary, Language};
 
 pub const ANALYSIS_SYSTEM_PROMPT: &str = "You identify electronic, audio and technical parts from photos for a beginner's parts catalogue. Be precise, plain-spoken and brief. Never invent part numbers you cannot read. The owner knows nothing about electronics: for every electronic component, module, chip or board always fill description AND used_for. For self-explanatory everyday objects (hand tools, plain cables, screws) keep description to one sentence and set used_for to null.";
@@ -117,12 +118,24 @@ pub fn analysis_schema() -> serde_json::Value {
 }
 
 /// User prompt for identification; the photos travel alongside as image content blocks.
-pub fn analysis_prompt(categories: &[Category], existing: &[ItemSummary], photos: usize) -> String {
+pub fn analysis_prompt(
+    categories: &[Category],
+    existing: &[ItemSummary],
+    photos: usize,
+    correction: Option<&Correction>,
+) -> String {
     let mut s = String::with_capacity(2048);
     if photos > 1 {
         s.push_str(&format!("Identify the part shown in these {photos} photos: different views of the same part, so combine every marking you can read.\n"));
     } else {
         s.push_str("Identify the part in the photo.\n");
+    }
+    if let Some(c) = correction {
+        s.push_str(&format!(
+            "\nThe owner rejected the previous answer \"{}\" and says: \"{}\". Look again with that in mind.\n",
+            c.previous_title,
+            c.note.trim()
+        ));
     }
     if categories.is_empty() {
         s.push_str("\nThe catalogue has no categories yet; propose a path.\n");
