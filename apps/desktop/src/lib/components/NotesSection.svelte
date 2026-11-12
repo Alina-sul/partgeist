@@ -1,9 +1,17 @@
 <script lang="ts">
   import { addNote, deleteNote, listNotes, updateNote } from "$lib/api";
+  import { t } from "$lib/i18n/index.svelte";
+
   import { run } from "$lib/stores/toast.svelte";
   import type { Note } from "$lib/types";
 
-  let { itemId, refreshKey = 0 }: { itemId: string; refreshKey?: number } = $props();
+  interface Props {
+    itemId: string;
+    refreshKey?: number;
+    /** Hidden when a parent Section already shows the title. */
+    heading?: boolean;
+  }
+  let { itemId, refreshKey = 0, heading = true }: Props = $props();
 
   let notes = $state<Note[]>([]);
   let draft = $state("");
@@ -62,9 +70,9 @@
 </script>
 
 <section class="notes">
-  <div class="label">Notes</div>
+  {#if heading}<div class="label">{t("notes.label")}</div>{/if}
   {#if notes.length === 0}
-    <p class="muted hint">Things worth remembering: pin numbers, which drawer, what you learned.</p>
+    <p class="muted hint">{t("notes.hint")}</p>
   {/if}
   <ul>
     {#each notes as n (n.id)}
@@ -72,16 +80,17 @@
         {#if editingId === n.id}
           <textarea
             class="textarea"
+            dir="auto"
             bind:value={editText}
             onkeydown={(e) => onkey(e, commitEdit)}
             onblur={commitEdit}
           ></textarea>
         {:else}
-          <button class="note prose" onclick={() => startEdit(n)}>{n.body}</button>
+          <button class="note prose" dir="auto" onclick={() => startEdit(n)}>{n.body}</button>
         {/if}
         <div class="meta">
-          {#if n.source === "chat"}<span class="label tag">from chat</span>{/if}
-          <button class="link" onclick={() => remove(n.id)}>delete</button>
+          {#if n.source === "chat"}<span class="label tag">{t("notes.fromChat")}</span>{/if}
+          <button class="link" onclick={() => remove(n.id)}>{t("tree.delete")}</button>
         </div>
       </li>
     {/each}
@@ -89,13 +98,14 @@
   <div class="add">
     <textarea
       class="textarea"
-      placeholder="Add a note…"
+      placeholder={t("notes.placeholder")}
+      dir="auto"
       bind:value={draft}
       onkeydown={(e) => onkey(e, save)}
     ></textarea>
     <div class="row">
-      <span class="label">⌘ + Enter to save</span>
-      <button class="btn" onclick={save} disabled={!draft.trim()}>Add note</button>
+      <span class="label">{t("notes.shortcut")}</span>
+      <button class="btn" onclick={save} disabled={!draft.trim()}>{t("notes.add")}</button>
     </div>
   </div>
 </section>
@@ -118,13 +128,13 @@
     gap: var(--space-2);
   }
   li {
-    border-left: 2px solid var(--line-soft);
-    padding-left: var(--space-3);
+    border-inline-start: 2px solid var(--line-soft);
+    padding-inline-start: var(--space-3);
   }
   .note {
     display: block;
     width: 100%;
-    text-align: left;
+    text-align: start;
     background: none;
     border: 0;
     padding: 2px 0;

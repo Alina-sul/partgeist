@@ -3,6 +3,7 @@
   import DropZone from "$lib/components/DropZone.svelte";
   import JobDot from "$lib/components/JobDot.svelte";
   import ReviewCard from "$lib/components/ReviewCard.svelte";
+  import { t, type Key } from "$lib/i18n/index.svelte";
   import { href } from "$lib/router.svelte";
   import { jobs } from "$lib/stores/jobs.svelte";
   import { run } from "$lib/stores/toast.svelte";
@@ -16,7 +17,7 @@
   }
   let queue = $state<Entry[]>([]);
 
-  $effect(() => ui.setCrumbs([{ id: "#/add", name: "Add part" }]));
+  $effect(() => ui.setCrumbs([{ id: "#/add", name: t("add.crumb") }]));
 
   async function onpaths(files: string[]) {
     for (const path of files) {
@@ -38,18 +39,18 @@
     queue = queue.map((e) => (e.jobId === entry.jobId ? { ...e, saved: item } : e));
   }
 
-  const statusText: Record<string, string> = {
-    queued: "waiting",
-    running: "identifying…",
-    done: "ready to review",
-    failed: "failed",
+  const statusKey: Record<string, Key> = {
+    queued: "add.waiting",
+    running: "add.identifying",
+    done: "add.ready",
+    failed: "add.failed",
   };
 </script>
 
 <div class="page">
   <div class="page-head">
-    <h1>Add a part</h1>
-    <span class="label">photo → Claude identifies → you confirm</span>
+    <h1>{t("add.title")}</h1>
+    <span class="label">{t("add.subtitle")}</span>
   </div>
 
   <DropZone {onpaths} />
@@ -61,10 +62,10 @@
         {#if e.saved !== undefined}
           <div class="row saved">
             {#if e.saved}
-              <span class="mono">saved · blueprint on its way ·</span>
-              <a class="serif" href={href(`/i/${e.saved.id}`)}>{e.saved.title}</a>
+              <span class="mono">{t("add.saved")}</span>
+              <a class="serif" href={href(`/i/${e.saved.id}`)} dir="auto">{e.saved.title}</a>
             {:else}
-              <span class="mono muted">discarded</span>
+              <span class="mono muted">{t("add.discarded")}</span>
             {/if}
           </div>
         {:else if job?.status === "done" && job.output?.type === "analysis"}
@@ -79,11 +80,11 @@
             <img class="mini" src={fileUrl(e.photoPath)} alt="" />
             {#if job}<JobDot status={job.status} />{/if}
             <span class="mono" class:pulse={job?.status === "running"}
-              >{statusText[job?.status ?? "queued"]}</span
+              >{t(statusKey[job?.status ?? "queued"] ?? "add.waiting")}</span
             >
             {#if job?.status === "failed"}
               <span class="mono muted err">{job.error}</span>
-              <button class="btn" onclick={() => retry(e.jobId)}>Retry</button>
+              <button class="btn" onclick={() => retry(e.jobId)}>{t("common.retry")}</button>
             {/if}
           </div>
         {/if}

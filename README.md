@@ -3,7 +3,8 @@
 A quiet macOS catalogue for the electronic, musical and technical bits you keep in drawers.
 Photograph a part; Claude tells you what it is and what it is for, draws a blueprint of it, files
 it in a category and notices when you already own one. The photo itself is never kept. Keep counts, notes, builds, and chat with
-Claude about any part when you want to learn more.
+Claude about any part when you want to learn more. Works in English or Hebrew (right-to-left
+layout, Claude writes in the chosen language).
 
 Rust core · Tauri v2 · Svelte 5 · SQLite · Claude Code CLI (your subscription, no API key).
 

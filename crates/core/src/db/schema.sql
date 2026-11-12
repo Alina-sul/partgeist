@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS items (
     deep_dive        TEXT,
     count            INTEGER NOT NULL DEFAULT 1,
     sketch_path      TEXT,
+    color            TEXT,
     created_at       TEXT NOT NULL,
     updated_at       TEXT NOT NULL
 );

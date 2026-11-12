@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createBuild, listBuilds, setBuildItem } from "$lib/api";
+  import { t } from "$lib/i18n/index.svelte";
   import { run } from "$lib/stores/toast.svelte";
   import type { Build } from "$lib/types";
 
@@ -34,20 +35,20 @@
 </script>
 
 {#if !open}
-  <button class="link" onclick={show}>add to build…</button>
+  <button class="link" onclick={show}>{t("picker.addToBuild")}</button>
 {:else}
   <div class="picker">
     <select class="select mono" bind:value={choice}>
-      <option value="">choose a build</option>
+      <option value="">{t("picker.choose")}</option>
       {#each builds as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
-      <option value="__new">new build…</option>
+      <option value="__new">{t("picker.new")}</option>
     </select>
     {#if choice === "__new"}
-      <input class="input" placeholder="Build name" bind:value={newName} />
+      <input class="input" placeholder={t("picker.name")} bind:value={newName} />
     {/if}
     <div class="row">
-      <button class="btn" onclick={add} disabled={!choice}>Add</button>
-      <button class="btn btn-quiet" onclick={() => (open = false)}>Cancel</button>
+      <button class="btn" onclick={add} disabled={!choice}>{t("common.add")}</button>
+      <button class="btn btn-quiet" onclick={() => (open = false)}>{t("common.cancel")}</button>
     </div>
   </div>
 {/if}

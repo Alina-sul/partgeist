@@ -1,5 +1,7 @@
 <script lang="ts">
   import { createBuild, listBuilds } from "$lib/api";
+  import { buildStatusLabel } from "$lib/format";
+  import { i18n, t } from "$lib/i18n/index.svelte";
   import { href } from "$lib/router.svelte";
   import { run } from "$lib/stores/toast.svelte";
   import { ui } from "$lib/stores/ui.svelte";
@@ -15,7 +17,7 @@
   }
 
   $effect(() => {
-    ui.setCrumbs([{ id: "#/builds", name: "Builds" }]);
+    ui.setCrumbs([{ id: "#/builds", name: t("builds.title") }]);
     void load();
   });
 
@@ -33,29 +35,31 @@
 
 <div class="page">
   <div class="page-head">
-    <h1>Builds</h1>
-    <span class="label">machines and projects your parts go into</span>
+    <h1>{t("builds.title")}</h1>
+    <span class="label">{t("builds.subtitle")}</span>
   </div>
 
   <form class="new" onsubmit={create}>
-    <input class="input" placeholder="New build, e.g. Atari punk console" bind:value={name} />
-    <input class="input" placeholder="What it is (optional)" bind:value={description} />
-    <button class="btn" type="submit" disabled={!name.trim()}>Create</button>
+    <input class="input" placeholder={t("builds.newPlaceholder")} bind:value={name} />
+    <input class="input" placeholder={t("builds.descPlaceholder")} bind:value={description} />
+    <button class="btn" type="submit" disabled={!name.trim()}>{t("common.create")}</button>
   </form>
 
   {#if builds.length === 0}
-    <p class="muted">No builds yet. Create one, then add parts to it from their pages.</p>
+    <p class="muted">{t("builds.empty")}</p>
   {:else}
     <ul class="list">
       {#each builds as b (b.id)}
         <li>
           <a class="row" href={href(`/builds/${b.id}`)}>
-            <h3>{b.name}</h3>
-            <span class="desc">{b.description}</span>
+            <h3 dir="auto">{b.name}</h3>
+            <span class="desc" dir="auto">{b.description}</span>
             <span class="mono muted"
-              >{Number(b.itemCount)} part{Number(b.itemCount) === 1 ? "" : "s"}</span
+              >{i18n.n("builds.part", "builds.parts", Number(b.itemCount))}</span
             >
-            <span class="label" class:built={b.status === "built"}>{b.status}</span>
+            <span class="label" class:built={b.status === "built"}
+              >{buildStatusLabel(b.status)}</span
+            >
           </a>
         </li>
       {/each}

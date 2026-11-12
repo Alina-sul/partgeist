@@ -21,3 +21,4 @@ export type { Note } from "./Note";
 export type { NoteSource } from "./NoteSource";
 export type { Settings } from "./Settings";
 export type { UsageTotals } from "./UsageTotals";
+export type { Language } from "./Language";

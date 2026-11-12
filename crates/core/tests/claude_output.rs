@@ -54,6 +54,7 @@ fn ask_prompt_truncates_descriptions() {
         part_number: Some("LM386N".into()),
         count: 2,
         sketch_path: None,
+        color: None,
         excerpt: "x".repeat(300),
     }];
     let p = ask_prompt("something to amplify a speaker", &items, 40);
@@ -87,6 +88,7 @@ fn analysis_prompt_is_compact_and_lists_catalogue() {
         part_number: None,
         count: 4,
         sketch_path: None,
+        color: None,
         excerpt: String::new(),
     }];
     let p = analysis_prompt(&cats, &existing);
@@ -94,4 +96,13 @@ fn analysis_prompt_is_compact_and_lists_catalogue() {
     assert!(p.contains("item-1 | 10 kΩ resistor | -"));
     assert!(p.len() < 600, "prompt should stay small: {}", p.len());
     assert!(analysis_schema()["required"].as_array().unwrap().iter().all(|r| r != "used_for"));
+}
+
+#[test]
+fn hebrew_mode_adds_one_rule_and_english_adds_nothing() {
+    use partgeist_core::claude::language_rule;
+    use partgeist_core::models::Language;
+    assert_eq!(language_rule(Language::En), "");
+    let he = language_rule(Language::He);
+    assert!(he.contains("Hebrew") && he.contains("part numbers"), "{he}");
 }

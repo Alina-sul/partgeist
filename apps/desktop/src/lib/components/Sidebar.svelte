@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   import { href, router } from "$lib/router.svelte";
-  import { jobs } from "$lib/stores/jobs.svelte";
   import { theme } from "$lib/stores/theme.svelte";
   import CategoryTree from "./CategoryTree.svelte";
 
@@ -11,7 +11,7 @@
   <div class="drag" data-tauri-drag-region></div>
   <div class="top">
     <a class="wordmark" href={href("/")}>Partgeist</a>
-    <a class="btn btn-primary add" href={href("/add")}>+ Add part</a>
+    <a class="btn btn-primary add" href={href("/add")}>{t("sidebar.addPart")}</a>
   </div>
 
   <div class="scroll">
@@ -20,18 +20,14 @@
 
   <nav class="bottom">
     <a class="nav" class:active={name === "builds" || name === "build"} href={href("/builds")}
-      >Builds</a
+      >{t("sidebar.builds")}</a
     >
-    <a class="nav" class:active={name === "activity"} href={href("/activity")}>
-      Activity
-      {#if jobs.active.length}
-        <span class="badge mono pulse">{jobs.active.length}</span>
-      {/if}
-    </a>
-    <a class="nav" class:active={name === "settings"} href={href("/settings")}>Settings</a>
-    <button class="nav theme" onclick={() => theme.cycle()} title="Switch theme">
-      <span>Theme</span>
-      <span class="label">{theme.mode}</span>
+    <a class="nav" class:active={name === "settings"} href={href("/settings")}
+      >{t("sidebar.settings")}</a
+    >
+    <button class="nav theme" onclick={() => theme.cycle()} title={t("sidebar.switchTheme")}>
+      <span>{t("sidebar.theme")}</span>
+      <span class="label">{t(`theme.${theme.mode}`)}</span>
     </button>
   </nav>
 </aside>
@@ -44,7 +40,7 @@
     display: flex;
     flex-direction: column;
     background: var(--paper-2);
-    border-right: var(--border-soft);
+    border-inline-end: var(--border-soft);
   }
   .drag {
     height: 38px;
@@ -83,15 +79,16 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--space-2);
-    padding: 6px 8px;
+    padding: 6px 8px 6px 6px;
     text-decoration: none;
     color: var(--ink-2);
     font-size: var(--size-1);
     border-radius: var(--radius);
     background: none;
     border: 0;
+    border-inline-start: 2px solid transparent;
     cursor: pointer;
-    text-align: left;
+    text-align: start;
     width: 100%;
   }
   .nav:hover,
@@ -99,11 +96,7 @@
     color: var(--ink);
   }
   .nav.active {
-    box-shadow: inset 2px 0 0 var(--accent);
-  }
-  .badge {
-    font-size: 11px;
-    color: var(--accent);
+    border-inline-start-color: var(--accent);
   }
   .theme .label {
     font-size: 10px;

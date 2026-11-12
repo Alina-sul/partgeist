@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   import { navigate, router } from "$lib/router.svelte";
 
   interface Props {
@@ -7,7 +8,7 @@
     /** Cmd+Enter: hand the query to Claude instead of the keyword index. */
     onask?: (query: string) => void;
   }
-  let { large = false, placeholder = "Search the catalogue", onask }: Props = $props();
+  let { large = false, placeholder, onask }: Props = $props();
 
   let value = $state(router.current.query.get("q") ?? "");
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -52,7 +53,7 @@
   type="search"
   spellcheck="false"
   autocomplete="off"
-  {placeholder}
+  placeholder={placeholder ?? t("search.placeholder")}
   bind:value
   {oninput}
   {onkeydown}

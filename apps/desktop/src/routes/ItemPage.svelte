@@ -17,6 +17,11 @@
   import ImagePanel from "$lib/components/ImagePanel.svelte";
   import ItemEditForm from "$lib/components/ItemEditForm.svelte";
   import NotesSection from "$lib/components/NotesSection.svelte";
+  import Section from "$lib/components/Section.svelte";
+  import { sections } from "$lib/stores/sections.svelte";
+  import { buildStatusLabel } from "$lib/format";
+  import { categoryLabel } from "$lib/i18n/categories";
+  import { i18n, t } from "$lib/i18n/index.svelte";
   import { href, navigate, router } from "$lib/router.svelte";
   import { categories } from "$lib/stores/categories.svelte";
   import { jobs } from "$lib/stores/jobs.svelte";
@@ -121,6 +126,7 @@
       <div class="left">
         <ImagePanel
           sketchPath={item.sketchPath}
+          color={item.color}
           pending={sketchPending}
           error={sketchError}
           onredraw={redraw}
@@ -134,65 +140,74 @@
           <header class="head">
             <div class="trail mono">
               {#each trail as c, i (c.id)}
-                {#if i > 0}<span class="sep">›</span>{/if}
-                <a href={href(`/c/${c.id}`)}>{c.name}</a>
+                {#if i > 0}<span class="sep">{i18n.dir === "rtl" ? "‹" : "›"}</span>{/if}
+                <a href={href(`/c/${c.id}`)}>{categoryLabel(c.name)}</a>
               {/each}
+              <span class="spacer"></span>
+              <button class="link" onclick={() => sections.collapseAll("item")}
+                >{t("tree.collapseAll")}</button
+              >
+              <button class="link" onclick={() => sections.expandAll("item")}
+                >{t("tree.expandAll")}</button
+              >
             </div>
-            <h1>{item.title}</h1>
+            <h1 dir="auto">{item.title}</h1>
             {#if item.partNumber}<div class="mono pn">{item.partNumber}</div>{/if}
           </header>
 
           <div class="countrow">
             <CountControl value={item.count} onchange={changeCount} />
-            <span class="label">in stock</span>
+            <span class="label">{t("item.inStock")}</span>
             <span class="spacer"></span>
-            <button class="btn" onclick={() => (chatOpen = true)}>Chat about this part</button>
-            <button class="link" onclick={() => (editing = true)}>edit</button>
+            <button class="btn" onclick={() => (chatOpen = true)}>{t("item.chat")}</button>
+            <button class="link" onclick={() => (editing = true)}>{t("common.edit")}</button>
             {#if confirmDelete}
               <Confirm
-                message="Delete this item?"
+                message={t("item.deleteQ")}
                 onconfirm={remove}
                 oncancel={() => (confirmDelete = false)}
               />
             {:else}
-              <button class="link" onclick={() => (confirmDelete = true)}>delete</button>
+              <button class="link" onclick={() => (confirmDelete = true)}>{t("tree.delete")}</button
+              >
             {/if}
           </div>
 
-          <section>
-            <div class="label">What it is</div>
-            <p class="prose">{item.description}</p>
-          </section>
+          <Section page="item" id="what" title={t("field.whatItIs")}>
+            <p class="prose" dir="auto">{item.description}</p>
+          </Section>
 
           {#if item.usedFor}
-            <section>
-              <div class="label">Used for</div>
-              <p class="prose">{item.usedFor}</p>
-            </section>
+            <Section page="item" id="usedFor" title={t("field.usedFor")}>
+              <p class="prose" dir="auto">{item.usedFor}</p>
+            </Section>
           {/if}
 
-          <section>
-            <div class="label">Used in builds</div>
+          <Section page="item" id="builds" title={t("item.usedIn")}>
             {#if usage.length}
               <ul class="builds">
                 {#each usage as u (u.build.id)}
                   <li>
-                    <a href={href(`/builds/${u.build.id}`)}>{u.build.name}</a>
+                    <a href={href(`/builds/${u.build.id}`)} dir="auto">{u.build.name}</a>
                     <span class="mono muted">{`×${u.quantity}`}</span>
-                    <span class="label">{u.build.status}</span>
+                    <span class="label">{buildStatusLabel(u.build.status)}</span>
                   </li>
                 {/each}
               </ul>
             {:else}
-              <p class="muted small">Not used in any build yet.</p>
+              <p class="muted small">{t("item.notUsed")}</p>
             {/if}
             <BuildPicker itemId={id} onadded={load} />
-          </section>
+          </Section>
 
           <hr class="hr" />
-          <NotesSection itemId={id} refreshKey={notesKey} />
+          <Section page="item" id="notes" title={t("notes.label")}>
+            <NotesSection itemId={id} refreshKey={notesKey} heading={false} />
+          </Section>
           <hr class="hr" />
-          <DeepDive itemId={id} text={item.deepDive} onready={load} />
+          <Section page="item" id="deep" title={t("deep.label")}>
+            <DeepDive itemId={id} text={item.deepDive} onready={load} heading={false} />
+          </Section>
         {/if}
       </div>
     </div>
@@ -207,7 +222,7 @@
     />
   {/if}
 {:else}
-  <div class="page"><p class="muted mono">Loading…</p></div>
+  <div class="page"><p class="muted mono">{t("common.loading")}</p></div>
 {/if}
 
 <style>
@@ -260,11 +275,6 @@
   }
   .spacer {
     flex: 1;
-  }
-  section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
   }
   .builds {
     list-style: none;

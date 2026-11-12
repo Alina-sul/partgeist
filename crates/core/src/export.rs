@@ -61,7 +61,7 @@ pub fn to_json(db: &Db) -> Result<String> {
 }
 
 pub fn to_csv(db: &Db) -> Result<String> {
-    let mut out = String::from("title,part_number,category,count,description,used_for,notes\n");
+    let mut out = String::from("title,part_number,category,count,description,used_for,color,notes\n");
     for e in all_items(db)? {
         let fields = [
             e.item.title,
@@ -70,6 +70,7 @@ pub fn to_csv(db: &Db) -> Result<String> {
             e.item.count.to_string(),
             e.item.description,
             e.item.used_for.unwrap_or_default(),
+            e.item.color.unwrap_or_default(),
             e.notes.into_iter().map(|n| n.body).collect::<Vec<_>>().join(" | "),
         ];
         out.push_str(&fields.iter().map(|f| csv_field(f)).collect::<Vec<_>>().join(","));

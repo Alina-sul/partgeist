@@ -22,6 +22,10 @@ export type Item = {
    * Absolute path of the Claude-drawn SVG blueprint; `None` until the sketch job finishes.
    */
   sketchPath: string | null;
+  /**
+   * `#rrggbb` when the part has a colour that identifies it at a glance (LED, sleeve, wire).
+   */
+  color: string | null;
   createdAt: string;
   updatedAt: string;
 };

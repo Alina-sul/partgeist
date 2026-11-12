@@ -10,23 +10,29 @@ fn draft(app: &partgeist_core::Partgeist, title: &str) -> ItemDraft {
         category_id: cat.id,
         description: "An 8-pin timer chip that produces pulses or delays.".into(),
         used_for: Some("Blinking LEDs, tone generators, timers.".into()),
+        color: Some("#1E5FD8".into()),
         count: 2,
     }
 }
 
 #[test]
-fn seeds_default_categories() {
+fn starts_with_no_categories_and_grows_them_from_proposals() {
     let (_d, app) = common::app();
-    let cats = app.categories().unwrap();
-    assert!(cats.iter().any(|c| c.name == "Electronics" && c.parent_id.is_none()));
-    assert!(cats.iter().any(|c| c.name == "Resistors"));
+    assert!(app.categories().unwrap().is_empty());
+    let leaf = app.category_for_path(&["Electronics".into(), "Capacitors".into()]).unwrap();
+    assert_eq!(leaf.name, "Capacitors");
+    assert_eq!(app.categories().unwrap().len(), 2);
 }
 
 #[test]
 fn category_path_reuses_existing_and_creates_new_leaf() {
     let (_d, app) = common::app();
-    let before = app.categories().unwrap().len();
     let leaf = app.category_for_path(&["Electronics".into(), "Integrated Circuits".into()]).unwrap();
+    let before = app.categories().unwrap().len();
+    assert_eq!(
+        app.category_for_path(&["Electronics".into(), "Integrated Circuits".into()]).unwrap().id,
+        leaf.id
+    );
     assert_eq!(app.categories().unwrap().len(), before);
     let new = app.category_for_path(&["Electronics".into(), "Weird Widgets".into()]).unwrap();
     assert_ne!(new.id, leaf.id);
@@ -194,10 +200,13 @@ fn old_database_is_migrated() {
              CREATE TABLE categories (id TEXT PRIMARY KEY, parent_id TEXT REFERENCES categories(id) ON DELETE CASCADE,
                  name TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, UNIQUE (parent_id, name));
              INSERT INTO categories VALUES ('c1', NULL, 'Electronics', 0, '2026-01-01');
+             INSERT INTO categories VALUES ('c2', 'c1', 'Integrated Circuits', 0, '2026-01-01');
+             INSERT INTO categories VALUES ('c3', 'c1', 'Resistors', 0, '2026-01-01');
+             INSERT INTO categories VALUES ('c4', NULL, 'Tools', 0, '2026-01-01');
              CREATE TABLE items (id TEXT PRIMARY KEY, category_id TEXT NOT NULL REFERENCES categories(id), title TEXT NOT NULL,
                  part_number TEXT, description TEXT NOT NULL DEFAULT '', used_for TEXT, identifiers TEXT NOT NULL DEFAULT '[]',
                  deep_dive TEXT, count INTEGER NOT NULL DEFAULT 1, primary_image_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
-             INSERT INTO items VALUES ('i1', 'c1', 'NE555 timer IC', 'NE555P', 'A timer chip.', 'Blinking LEDs.', '[\"8-pin DIP\"]', NULL, 2, 'img1', '2026-01-01', '2026-01-01');
+             INSERT INTO items VALUES ('i1', 'c2', 'NE555 timer IC', 'NE555P', 'A timer chip.', 'Blinking LEDs.', '[\"8-pin DIP\"]', NULL, 2, 'img1', '2026-01-01', '2026-01-01');
              CREATE TABLE images (id TEXT PRIMARY KEY, item_id TEXT, original_path TEXT NOT NULL, analysis_path TEXT NOT NULL,
                  thumb_path TEXT NOT NULL, sketch_path TEXT NOT NULL, created_at TEXT NOT NULL);
              INSERT INTO images VALUES ('img1', 'i1', '/o', '/a', '/t', '/s', '2026-01-01');
@@ -216,6 +225,8 @@ fn old_database_is_migrated() {
     assert_eq!(item.count, 2);
     assert!(item.sketch_path.is_none(), "old photos are dropped; the blueprint is drawn on demand");
     assert_eq!(app.search("blinking").unwrap()[0].id, "i1", "search index rebuilt");
+    let names: Vec<String> = app.categories().unwrap().into_iter().map(|c| c.name).collect();
+    assert_eq!(names, vec!["Electronics", "Integrated Circuits"], "empty seeded categories removed");
 }
 
 #[test]

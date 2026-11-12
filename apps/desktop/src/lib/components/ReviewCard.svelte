@@ -2,11 +2,16 @@
   import { categoryForPath, fileUrl, getItem, resolveAnalysis } from "$lib/api";
   import { untrack } from "svelte";
   import { pct } from "$lib/format";
+  import { categoryLabel } from "$lib/i18n/categories";
+  import { t } from "$lib/i18n/index.svelte";
+
   import { href } from "$lib/router.svelte";
   import { categories } from "$lib/stores/categories.svelte";
   import { run } from "$lib/stores/toast.svelte";
   import type { AnalysisProposal, Item } from "$lib/types";
   import CategorySelect from "./CategorySelect.svelte";
+  import ColorField from "./ColorField.svelte";
+  import Swatch from "./Swatch.svelte";
 
   interface Props {
     jobId: string;
@@ -24,12 +29,13 @@
   let description = $state(p.description);
   let usedFor = $state(p.usedFor ?? "");
   let selfExplanatory = $state(p.usedFor === null);
+  let color = $state<string | null>(p.color);
   let count = $state(1);
   let busy = $state(false);
   let existing = $state<Item | null>(null);
   let forceNew = $state(false);
 
-  const suggestedPath = p.categoryPath.join(" › ");
+  const suggestedPath = $derived(p.categoryPath.map(categoryLabel).join(" › "));
   const matchId = p.existingItemId ?? p.localMatchId;
 
   $effect(() => {
@@ -60,6 +66,7 @@
           description: description.trim(),
           usedFor: selfExplanatory ? null : usedFor.trim() || null,
           count: Math.max(0, Math.round(count)),
+          color,
         },
       }),
     );
@@ -93,44 +100,55 @@
 
 <article class="card review">
   <div class="images">
-    <img src={fileUrl(photoPath)} alt="" />
-    <span class="label">photo is not kept; a blueprint is drawn once you save</span>
+    <div class="photo">
+      <img src={fileUrl(photoPath)} alt="" />
+      <Swatch {color} />
+    </div>
+    <span class="label">{t("review.photoNote")}</span>
   </div>
 
   <div class="form">
     <div class="head">
-      <span class="label">Claude's identification · {pct(proposal.confidence)} confident</span>
+      <span class="label">{t("review.head", { pct: pct(proposal.confidence) })}</span>
     </div>
 
     {#if existing && !forceNew}
       <div class="match">
         <div>
-          <div class="label">You already have this</div>
-          <a class="serif" href={href(`/i/${existing.id}`)}>{existing.title}</a>
+          <div class="label">{t("review.haveIt")}</div>
+          <a class="serif" href={href(`/i/${existing.id}`)} dir="auto">{existing.title}</a>
           <span class="mono muted">{` ×${existing.count}`}</span>
         </div>
         <div class="row">
           <label class="qty mono">
-            add <input class="input mono" type="number" min="1" bind:value={count} />
+            {t("review.add")} <input class="input mono" type="number" min="1" bind:value={count} />
           </label>
-          <button class="btn btn-primary" onclick={merge} disabled={busy}>Add to it</button>
-          <button class="btn" onclick={() => (forceNew = true)}>Create as new item</button>
-          <button class="btn btn-quiet" onclick={discard} disabled={busy}>Discard</button>
+          <button class="btn btn-primary" onclick={merge} disabled={busy}
+            >{t("review.addToIt")}</button
+          >
+          <button class="btn" onclick={() => (forceNew = true)}>{t("review.createNew")}</button>
+          <button class="btn btn-quiet" onclick={discard} disabled={busy}
+            >{t("review.discard")}</button
+          >
         </div>
       </div>
     {:else}
       <label class="field"
-        ><span class="label">Title</span><input class="input" bind:value={title} /></label
+        ><span class="label">{t("field.title")}</span><input
+          class="input"
+          dir="auto"
+          bind:value={title}
+        /></label
       >
       <div class="two">
         <label class="field"
-          ><span class="label">Part number</span><input
+          ><span class="label">{t("field.partNumber")}</span><input
             class="input mono"
             bind:value={partNumber}
           /></label
         >
         <label class="field"
-          ><span class="label">Count</span><input
+          ><span class="label">{t("field.count")}</span><input
             class="input mono"
             type="number"
             min="0"
@@ -139,30 +157,41 @@
         >
       </div>
       <label class="field">
-        <span class="label">Category</span>
+        <span class="label">{t("field.category")}</span>
         <CategorySelect bind:value={categoryId} suggestion={suggestedPath} />
       </label>
       <label class="field"
-        ><span class="label">What it is</span><textarea class="textarea" bind:value={description}
+        ><span class="label">{t("field.whatItIs")}</span><textarea
+          class="textarea"
+          dir="auto"
+          bind:value={description}
         ></textarea></label
       >
       <div class="field">
         <label class="check mono">
           <input type="checkbox" bind:checked={selfExplanatory} />
-          Self-explanatory, no "used for" needed
+          {t("field.selfExplanatory")}
         </label>
         {#if !selfExplanatory}
-          <textarea class="textarea" placeholder="What people build with it" bind:value={usedFor}
+          <textarea
+            class="textarea"
+            dir="auto"
+            placeholder={t("field.usedForPlaceholder")}
+            bind:value={usedFor}
           ></textarea>
         {/if}
       </div>
+      <ColorField bind:value={color} />
       <div class="row">
         <button class="btn btn-primary" onclick={create} disabled={busy || !title.trim()}
-          >Save to catalogue</button
+          >{t("review.save")}</button
         >
-        {#if existing}<button class="btn" onclick={() => (forceNew = false)}>Back to match</button
+        {#if existing}<button class="btn" onclick={() => (forceNew = false)}
+            >{t("review.backToMatch")}</button
           >{/if}
-        <button class="btn btn-quiet" onclick={discard} disabled={busy}>Discard</button>
+        <button class="btn btn-quiet" onclick={discard} disabled={busy}
+          >{t("review.discard")}</button
+        >
       </div>
     {/if}
   </div>
@@ -179,6 +208,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+  }
+  .photo {
+    position: relative;
   }
   .images img {
     width: 100%;
@@ -213,8 +245,8 @@
     margin-bottom: var(--space-2);
   }
   .match {
-    border-left: 2px solid var(--accent);
-    padding-left: var(--space-4);
+    border-inline-start: 2px solid var(--accent);
+    padding-inline-start: var(--space-4);
     display: flex;
     flex-direction: column;
     gap: var(--space-4);

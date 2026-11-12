@@ -73,6 +73,7 @@ select {
 .mono {
   font-family: var(--font-mono);
   font-size: var(--size-1);
+  unicode-bidi: isolate; /* part numbers and counts keep their own direction inside RTL text */
 }
 
 .prose {
@@ -136,8 +137,7 @@ select {
 .btn-quiet {
   border-color: transparent;
   color: var(--ink-2);
-  padding-left: 6px;
-  padding-right: 6px;
+  padding-inline: 6px;
 }
 .btn-quiet:hover:not(:disabled) {
   background: transparent;
@@ -184,7 +184,12 @@ select {
     calc(100% - 9px) 50%;
   background-size: 5px 5px;
   background-repeat: no-repeat;
-  padding-right: 28px;
+  padding-inline-end: 28px;
+}
+:root[dir="rtl"] .select {
+  background-position:
+    14px 50%,
+    9px 50%;
 }
 
 .field {
@@ -290,7 +295,7 @@ select {
   background: var(--paper-2);
   padding: var(--space-3);
   overflow-x: auto;
-  border-left: 2px solid var(--line-soft);
+  border-inline-start: 2px solid var(--line-soft);
 }
 .prose pre code {
   background: none;
@@ -298,15 +303,15 @@ select {
 }
 .prose ul,
 .prose ol {
-  padding-left: 1.4em;
+  padding-inline-start: 1.4em;
 }
 .prose li + li {
   margin-top: 4px;
 }
 .prose blockquote {
   margin: var(--space-3) 0;
-  padding-left: var(--space-3);
-  border-left: 2px solid var(--line-soft);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--line-soft);
   color: var(--ink-2);
 }
 

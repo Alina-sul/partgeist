@@ -3,7 +3,7 @@ use rusqlite::{params, OptionalExtension};
 use super::Db;
 use crate::config::settings_keys as k;
 use crate::config::DEFAULT_MODEL;
-use crate::models::Settings;
+use crate::models::{Language, Settings};
 use crate::Result;
 
 impl Db {
@@ -28,6 +28,7 @@ impl Db {
             Ok(self.get_setting(key)?.unwrap_or_else(|| default.to_string()))
         };
         Ok(Settings {
+            language: if get(k::LANGUAGE, "en")? == "he" { Language::He } else { Language::En },
             model_analyze: get(k::MODEL_ANALYZE, DEFAULT_MODEL)?,
             model_chat: get(k::MODEL_CHAT, DEFAULT_MODEL)?,
             chat_web_tools: get(k::CHAT_WEB_TOOLS, "false")? == "true",
@@ -42,6 +43,7 @@ impl Db {
         self.set_setting(k::CHAT_WEB_TOOLS, if s.chat_web_tools { "true" } else { "false" })?;
         self.set_setting(k::THEME, &s.theme)?;
         self.set_setting(k::CLAUDE_BIN, &s.claude_bin)?;
+        self.set_setting(k::LANGUAGE, if s.language == Language::He { "he" } else { "en" })?;
         Ok(())
     }
 }

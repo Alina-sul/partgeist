@@ -1,7 +1,9 @@
 <script lang="ts">
   import { fileUrl } from "$lib/api";
+  import { t } from "$lib/i18n/index.svelte";
   import { href } from "$lib/router.svelte";
   import type { ItemSummary } from "$lib/types";
+  import Swatch from "./Swatch.svelte";
 
   let { item }: { item: ItemSummary } = $props();
   const sketch = $derived(item.sketchPath ? fileUrl(item.sketchPath) : null);
@@ -12,19 +14,20 @@
     {#if sketch}
       <img class="sketch" src={sketch} alt="" loading="lazy" />
     {:else}
-      <span class="label">no blueprint yet</span>
+      <span class="label">{t("image.none")}</span>
     {/if}
+    <Swatch color={item.color} />
   </div>
   <div class="body">
     <div class="row">
-      <h3 class="title">{item.title}</h3>
+      <h3 class="title" dir="auto">{item.title}</h3>
       <span class="mono count">{`×${item.count}`}</span>
     </div>
     {#if item.partNumber}
       <div class="mono pn">{item.partNumber}</div>
     {/if}
     {#if item.excerpt}
-      <p class="excerpt">{item.excerpt}</p>
+      <p class="excerpt" dir="auto">{item.excerpt}</p>
     {/if}
   </div>
 </a>
@@ -42,6 +45,7 @@
     text-underline-offset: 3px;
   }
   .art {
+    position: relative;
     aspect-ratio: 4 / 3;
     background: #fff;
     border-bottom: var(--border);

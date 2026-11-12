@@ -8,6 +8,7 @@ OUT=apps/desktop/src/assets/fonts
 UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 FAMILIES=(
   "JetBrains+Mono:wght@400;500"
+  "Cousine:wght@400;700"
 )
 mkdir -p "$OUT"
 rm -f "$OUT"/*.woff2

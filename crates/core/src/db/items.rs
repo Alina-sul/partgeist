@@ -1,11 +1,12 @@
 use rusqlite::{params, OptionalExtension, Row};
 
 use super::{new_id, now, Db};
+use crate::color::normalise_hex;
 use crate::models::{Item, ItemDraft, ItemSummary};
 use crate::{Error, Result};
 
 const ITEM_COLS: &str = "id, category_id, title, part_number, description, used_for,
-    deep_dive, count, sketch_path, created_at, updated_at";
+    deep_dive, count, sketch_path, color, created_at, updated_at";
 
 fn row_to_item(r: &Row) -> rusqlite::Result<Item> {
     Ok(Item {
@@ -18,8 +19,9 @@ fn row_to_item(r: &Row) -> rusqlite::Result<Item> {
         deep_dive: r.get(6)?,
         count: r.get(7)?,
         sketch_path: r.get(8)?,
-        created_at: r.get(9)?,
-        updated_at: r.get(10)?,
+        color: r.get(9)?,
+        created_at: r.get(10)?,
+        updated_at: r.get(11)?,
     })
 }
 
@@ -28,7 +30,7 @@ fn clean_optional(s: Option<&str>) -> Option<&str> {
     s.map(str::trim).filter(|s| !s.is_empty())
 }
 
-const SUMMARY_COLS: &str = "id, category_id, title, part_number, count, sketch_path,
+const SUMMARY_COLS: &str = "id, category_id, title, part_number, count, sketch_path, color,
     substr(description, 1, 140)";
 
 pub(super) fn row_to_summary(r: &Row) -> rusqlite::Result<ItemSummary> {
@@ -39,7 +41,8 @@ pub(super) fn row_to_summary(r: &Row) -> rusqlite::Result<ItemSummary> {
         part_number: r.get(3)?,
         count: r.get(4)?,
         sketch_path: r.get(5)?,
-        excerpt: r.get(6)?,
+        color: r.get(6)?,
+        excerpt: r.get(7)?,
     })
 }
 
@@ -55,7 +58,7 @@ impl Db {
         let id = new_id();
         let ts = now();
         self.conn().execute(
-            &format!("INSERT INTO items({ITEM_COLS}) VALUES (?1,?2,?3,?4,?5,?6,NULL,?7,NULL,?8,?8)"),
+            &format!("INSERT INTO items({ITEM_COLS}) VALUES (?1,?2,?3,?4,?5,?6,NULL,?7,NULL,?8,?9,?9)"),
             params![
                 id,
                 draft.category_id,
@@ -64,6 +67,7 @@ impl Db {
                 draft.description.trim(),
                 clean_optional(draft.used_for.as_deref()),
                 draft.count.max(0),
+                draft.color.as_deref().and_then(normalise_hex),
                 ts,
             ],
         )?;
@@ -74,7 +78,7 @@ impl Db {
     pub fn update_item(&self, id: &str, draft: &ItemDraft) -> Result<Item> {
         self.conn().execute(
             "UPDATE items SET category_id=?2, title=?3, part_number=?4, description=?5, used_for=?6,
-                count=?7, updated_at=?8 WHERE id=?1",
+                count=?7, color=?8, updated_at=?9 WHERE id=?1",
             params![
                 id,
                 draft.category_id,
@@ -83,6 +87,7 @@ impl Db {
                 draft.description.trim(),
                 clean_optional(draft.used_for.as_deref()),
                 draft.count.max(0),
+                draft.color.as_deref().and_then(normalise_hex),
                 now(),
             ],
         )?;

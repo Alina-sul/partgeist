@@ -17,6 +17,7 @@ semantic (embedding) search.
 | UI stack | Tauri v2: Rust core + Svelte 5/TypeScript frontend | Typography-heavy minimal design is far easier in a web view; all logic stays in Rust. |
 | Blueprint image | SVG technical drawing drawn by Claude from the identification (one text-only call) | A Canny edge filter of a blurry phone photo was not a blueprint. Photos are never stored. |
 | Name | Partgeist | — |
+| Language | Setting `en` / `he`: UI strings, RTL layout, and the language Claude writes prose in | Alina reads Hebrew; part numbers, pin names, units and category names stay English so dedup and search keep working. |
 | Models | Settings: `default` (CLI default) / sonnet / opus / haiku, per task | User's call; the CLI default respects their Claude Code config. |
 
 ## Token-efficiency rules (critical)
@@ -39,7 +40,9 @@ semantic (embedding) search.
 7. **Own system prompt.** `--system-prompt` replaces Claude Code's default agent prompt.
 8. **Image as a content block.** The photo is sent inside a `stream-json` user message, so no
    Read tool, no tool schemas, one turn.
-9. **Blueprint drawn once.** One text-only call per new item (title + description in, SVG out),
+9. **Language rule is one sentence.** Hebrew mode appends a single sentence to the system prompt;
+   English appends nothing. Hebrew output costs roughly 2× the output tokens of English.
+10. **Blueprint drawn once.** One text-only call per new item (title + description in, SVG out),
    cached on disk; redrawn only when the user clicks "redraw".
 
 Measured 2026-11-12 on the NE555 test photo, input tokens per identification:
@@ -69,8 +72,8 @@ and ingests finished outputs. So the app can be updated while analyses run.
 
 ## Data model
 
-categories (tree) · items (title, part_number, description, used_for, deep_dive, count,
-category, sketch_path) · notes (user | chat) · chat_sessions (item ↔ claude
+categories (tree, grown from proposals, not seeded) · items (title, part_number, description, used_for, deep_dive, count,
+category, sketch_path, color) · notes (user | chat) · chat_sessions (item ↔ claude
 session id) · chat_messages · builds · build_items · jobs · settings · items_fts (FTS5).
 
 ## Design language

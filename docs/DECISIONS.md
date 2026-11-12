@@ -2,6 +2,25 @@
 
 Short log of choices that are not obvious from the code. Newest first.
 
+## 2026-11-13 — No predefined categories
+The catalogue starts empty. Claude proposes an English path (1-3 levels) for each new part and
+`category_for_path` creates what is missing; the user can rename or move things later.
+Migration v5 deletes seeded categories that never received an item.
+
+## 2026-11-13 — One optional colour per item
+Claude reports `color` (`#rrggbb` or null) in the identification call, about eight output tokens,
+only when colour identifies the part at a glance (LED, capacitor sleeve, wire). It is shown as a
+small swatch on the blueprint corner and is editable; `color::normalise_hex` drops anything that
+is not a hex colour. Schema v4.
+
+## 2026-11-13 — Hebrew mode: one setting drives UI, direction and Claude's prose
+`settings.language` (`en` | `he`). The worker reads it at launch time and appends one sentence to
+the prose-producing system prompts (identification, chat, deep dive, ask); the sketch prompt
+stays English because labels on a blueprint are technical. Category names stay English in the
+database (Claude is told to reuse them) and the UI shows Hebrew labels for the seeded tree, so
+switching language never rewrites data. JetBrains Mono has no Hebrew glyphs; Cousine is bundled
+as the fallback family for them.
+
 ## 2026-11-13 — Claude draws the blueprint; photos are not kept; identifiers dropped
 Alina reviewed the Canny sketch of a capacitor: a smudge, not a blueprint. Claude draws a
 proper SVG technical drawing (body, pins, polarity, dimension line, pin labels) from the

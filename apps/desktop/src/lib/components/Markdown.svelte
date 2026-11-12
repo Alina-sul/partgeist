@@ -4,4 +4,4 @@
   const html = $derived(renderMarkdown(source));
 </script>
 
-<div class="prose">{@html html}</div>
+<div class="prose" dir="auto">{@html html}</div>

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { isImagePath, listenForDrops, pickImages } from "$lib/dragdrop";
+  import { t } from "$lib/i18n/index.svelte";
+
   import { toast } from "$lib/stores/toast.svelte";
 
   let { onpaths }: { onpaths: (paths: string[]) => void } = $props();
@@ -10,7 +12,7 @@
       onhover: (h) => (hover = h),
       ondrop: (paths) => {
         const imgs = paths.filter(isImagePath);
-        if (imgs.length === 0) toast.show("Drop JPEG, PNG, WebP or TIFF photos.");
+        if (imgs.length === 0) toast.show(t("drop.badType"));
         else onpaths(imgs);
       },
     }),
@@ -23,9 +25,9 @@
 </script>
 
 <div class="zone" class:hover>
-  <p class="serif">Drop a photo of the part here</p>
-  <p class="label">one part per photo · jpeg, png, webp, tiff</p>
-  <button class="btn" onclick={choose}>Choose photo…</button>
+  <p class="serif">{t("drop.title")}</p>
+  <p class="label">{t("drop.hint")}</p>
+  <button class="btn" onclick={choose}>{t("drop.choose")}</button>
 </div>
 
 <style>

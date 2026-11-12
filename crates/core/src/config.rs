@@ -47,4 +47,5 @@ pub mod settings_keys {
     pub const CHAT_WEB_TOOLS: &str = "chat_web_tools";
     pub const THEME: &str = "theme";
     pub const CLAUDE_BIN: &str = "claude_bin";
+    pub const LANGUAGE: &str = "language";
 }
