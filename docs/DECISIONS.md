@@ -48,8 +48,13 @@ Chat does not resume the identification session (that would re-read ~1 000 image
 turn). The item card (~200 tokens) is the entire system prompt (`--system-prompt` replaces Claude Code's default, measured at ~19k input tokens per call before the switch); `--resume` carries the
 conversation.
 
+## 2026-11-12 — Single mono font, periwinkle accent
+Alina reviewed the installed app: the serif/sans mix read as busy and the oxide orange felt
+dated. Everything is now set in JetBrains Mono (the only bundled family) and the one accent is
+a calm periwinkle. Sizes were pulled down a step because mono runs wide.
+
 ## 2026-11-12 — Tauri v2 + Svelte 5 over pure-Rust UI
-Typography-led minimal design (serif titles, mono labels, bundled web fonts, markdown chat) is
+Typography-led minimal design (mono type, 1 px borders, bundled web fonts, markdown chat) is
 cheap in a web view and expensive in egui/iced. All logic stays in Rust; the UI only renders.
 
 ## 2026-11-12 — Types generated from Rust (`ts-rs`)

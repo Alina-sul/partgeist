@@ -235,7 +235,6 @@
   }
   .trail {
     font-size: var(--size-0);
-    letter-spacing: 0.04em;
     display: flex;
     gap: 8px;
   }

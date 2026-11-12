@@ -21,7 +21,6 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  font-feature-settings: "cv11", "ss01"; /* Inter: single-storey a, open digits */
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -31,9 +30,9 @@ h1,
 h2,
 h3 {
   font-family: var(--font-title);
-  font-weight: 400;
-  letter-spacing: -0.005em;
-  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
   margin: 0;
 }
 h1 {
@@ -65,12 +64,10 @@ select {
   color: inherit;
 }
 
-/* Small-caps mono labels: section headers, breadcrumbs, counts, part numbers. */
+/* Quiet lowercase labels: section headers, breadcrumbs, counts, part numbers. */
 .label {
   font-family: var(--font-mono);
   font-size: var(--size-0);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--ink-3);
 }
 .mono {
@@ -111,7 +108,6 @@ select {
   padding: 6px 12px;
   font-family: var(--font-mono);
   font-size: var(--size-0);
-  letter-spacing: 0.04em;
   cursor: pointer;
   transition:
     background var(--dur),
@@ -243,7 +239,6 @@ select {
   cursor: pointer;
   font-family: var(--font-mono);
   font-size: var(--size-0);
-  letter-spacing: 0.04em;
 }
 .link:hover {
   color: var(--ink);
