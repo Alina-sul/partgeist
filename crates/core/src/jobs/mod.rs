@@ -26,6 +26,7 @@ use crate::models::{Job, JobDelta, JobKind, JobStatus, Language};
 use crate::paths::Paths;
 use crate::{Error, Result};
 
+pub use ingest::local_match;
 pub use inputs::{
     AnalyzeInput, AskInput, ChatInput, Correction, DeepDiveInput, RewriteInput, SketchInput, TranslateInput,
 };

@@ -68,12 +68,9 @@ fn analysis(db: &Db, out: &CliOutput) -> Result<AnalysisProposal> {
     })
 }
 
-/// Second opinion on duplicates: same normalised part number, or a very similar title.
-pub(crate) fn local_match(
-    title: &str,
-    part_number: Option<&str>,
-    existing: &[ItemSummary],
-) -> Option<String> {
+/// Second opinion on duplicates: same normalised part number, or a very similar title whose
+/// numbers agree. "1 µF 100 V" and "47 µF 63 V" share every word, so values must match too.
+pub fn local_match(title: &str, part_number: Option<&str>, existing: &[ItemSummary]) -> Option<String> {
     let norm = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
     if let Some(pn) = part_number.map(norm).filter(|p| p.len() >= 3) {
         if let Some(hit) = existing.iter().find(|e| e.part_number.as_deref().map(norm) == Some(pn.clone())) {
@@ -81,12 +78,19 @@ pub(crate) fn local_match(
         }
     }
     let t = norm(title);
+    let numbers = numbers_in(title);
     existing
         .iter()
+        .filter(|e| numbers_in(&e.title) == numbers)
         .map(|e| (strsim::jaro_winkler(&t, &norm(&e.title)), e))
         .filter(|(score, _)| *score >= DEDUP_TITLE_SIMILARITY)
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, e)| e.id.clone())
+}
+
+/// The digit runs in a title, in order (values and ratings, not part-number letters).
+fn numbers_in(title: &str) -> Vec<String> {
+    title.split(|c: char| !c.is_ascii_digit()).filter(|s| !s.is_empty()).map(String::from).collect()
 }
 
 #[derive(Debug, Deserialize)]

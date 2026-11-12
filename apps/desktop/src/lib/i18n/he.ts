@@ -93,6 +93,7 @@ export const he: Record<Key, string> = {
   "review.head": "הזיהוי של Claude · ביטחון {pct}",
   "review.photoNote": "התמונה לא נשמרת; שרטוט ייווצר אחרי השמירה",
   "review.haveIt": "כבר יש לך את זה",
+  "review.claudeRead": "Claude קרא ״{title}״ וחושב שזה הפריט הזה:",
   "review.wrong": "Claude טועה?",
   "review.wrongPlaceholder": "כתבו מה לא נכון, למשל: אלה קבלים שחורים של 100 µF, לא הכחול",
   "review.again": "לזהות שוב",

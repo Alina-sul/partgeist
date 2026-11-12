@@ -142,3 +142,23 @@ fn a_correction_is_quoted_in_the_prompt() {
     assert!(p.contains("rejected the previous answer \"47 µF cap\""));
     assert!(p.contains("these are black, not blue"));
 }
+
+#[test]
+fn local_match_needs_the_same_numbers() {
+    use partgeist_core::jobs::local_match;
+    use partgeist_core::models::ItemSummary;
+    let cap = |id: &str, title: &str| ItemSummary {
+        id: id.into(),
+        title: title.into(),
+        part_number: None,
+        category_id: "c".into(),
+        count: 1,
+        sketch_path: None,
+        color: None,
+        excerpt: String::new(),
+    };
+    let existing = vec![cap("blue", "קבל אלקטרוליטי 47 µF 63 V"), cap("ne", "NE555 timer IC")];
+    assert_eq!(local_match("קבל אלקטרוליטי 1 µF 100 V", None, &existing), None, "same words, other values");
+    assert_eq!(local_match("קבל אלקטרוליטי 47 µF 63 V", None, &existing).as_deref(), Some("blue"));
+    assert_eq!(local_match("NE555 timer chip", None, &existing).as_deref(), Some("ne"));
+}
