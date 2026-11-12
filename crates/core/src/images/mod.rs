@@ -1,7 +1,11 @@
-//! Image pipeline: import a photo, derive the variants the app needs, draw the blueprint.
+//! Image handling: stage a photo for identification, store the Claude-drawn blueprint.
+//!
+//! Photos are never kept. They are downscaled into `photos/` for the one identification call
+//! and deleted when the analysis is resolved. The item's picture is an SVG blueprint drawn by
+//! Claude from the identification (see `claude::SKETCH_SYSTEM_PROMPT`).
 
-mod sketch;
-mod variants;
+mod photo;
+mod svg;
 
-pub use sketch::sketch;
-pub use variants::{import_photo, ImportedImage};
+pub use photo::stage_photo;
+pub use svg::{sanitise_svg, write_sketch};

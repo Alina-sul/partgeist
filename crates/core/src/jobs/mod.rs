@@ -18,14 +18,14 @@ use tracing::{info, warn};
 use crate::claude::{self, ClaudeCall, Tools};
 use crate::config::{
     ANALYZE_MAX_TURNS, ASK_CATALOG_CAP, ASK_DESCRIPTION_CHARS, ASK_MAX_TURNS, CHAT_MAX_TURNS,
-    DEDUP_CATALOG_CAP, JOB_POLL_MS, MAX_PARALLEL_JOBS,
+    DEDUP_CATALOG_CAP, JOB_POLL_MS, MAX_PARALLEL_JOBS, SKETCH_MAX_TURNS,
 };
 use crate::db::Db;
 use crate::models::{Job, JobDelta, JobKind, JobStatus};
 use crate::paths::Paths;
 use crate::{Error, Result};
 
-pub use inputs::{AnalyzeInput, AskInput, ChatInput, DeepDiveInput};
+pub use inputs::{AnalyzeInput, AskInput, ChatInput, DeepDiveInput, SketchInput};
 
 /// Called with the job after every status change (used by the UI layer to emit events).
 pub type JobListener = Arc<dyn Fn(&Job) + Send + Sync>;
@@ -111,7 +111,7 @@ impl Worker {
         let raw = self.read_stdout(&job.id);
         let result = claude::parse_cli_output(&raw)
             .map_err(|e| self.with_stderr(&job.id, e))
-            .and_then(|out| ingest::finish(&self.db, &row, &out));
+            .and_then(|out| ingest::finish(&self.db, &self.paths, &row, &out));
         if let Err(e) = result {
             warn!("job {} failed: {e}", job.id);
             let _ = self.db.mark_job_failed(&job.id, &e.to_string());
@@ -178,6 +178,7 @@ impl Worker {
             JobKind::Chat => self.chat_call(serde_json::from_value(input.clone())?),
             JobKind::DeepDive => self.deep_dive_call(serde_json::from_value(input.clone())?),
             JobKind::Ask => self.ask_call(serde_json::from_value(input.clone())?),
+            JobKind::Sketch => self.sketch_call(serde_json::from_value(input.clone())?),
         }
     }
 
@@ -197,7 +198,6 @@ impl Worker {
     }
 
     fn analyze_call(&self, input: AnalyzeInput) -> Result<ClaudeCall> {
-        let image = self.db.get_image(&input.image_id)?;
         let categories = self.db.list_categories()?;
         let existing = self.db.list_item_summaries(DEDUP_CATALOG_CAP)?;
         let mut call = Self::one_shot(
@@ -207,7 +207,7 @@ impl Worker {
             ANALYZE_MAX_TURNS,
         );
         call.json_schema = Some(claude::analysis_schema());
-        call.image = Some(image.analysis_path.into());
+        call.image = Some(input.photo_path.into());
         Ok(call)
     }
 
@@ -239,6 +239,18 @@ impl Worker {
             claude::DEEP_DIVE_SYSTEM_PROMPT,
             input.model,
             1,
+        ))
+    }
+
+    fn sketch_call(&self, input: SketchInput) -> Result<ClaudeCall> {
+        let item = self.db.get_item(&input.item_id)?;
+        let trail: Vec<String> =
+            self.db.category_trail(&item.category_id)?.into_iter().map(|c| c.name).collect();
+        Ok(Self::one_shot(
+            claude::sketch_prompt(&item, &trail),
+            claude::SKETCH_SYSTEM_PROMPT,
+            input.model,
+            SKETCH_MAX_TURNS,
         ))
     }
 

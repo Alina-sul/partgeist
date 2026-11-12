@@ -17,7 +17,6 @@
   let categoryId = $state(initial.categoryId);
   let description = $state(initial.description);
   let usedFor = $state(initial.usedFor ?? "");
-  let identifiers = $state(initial.identifiers.join("\n"));
   let count = $state(initial.count);
 
   function submit(e: Event) {
@@ -28,10 +27,6 @@
       categoryId,
       description: description.trim(),
       usedFor: usedFor.trim() || null,
-      identifiers: identifiers
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean),
       count: Math.max(0, Math.round(count)),
     });
   }
@@ -68,12 +63,6 @@
     <span class="label">Used for <span class="muted">(leave empty if self-explanatory)</span></span>
     <textarea class="textarea" bind:value={usedFor}></textarea>
   </label>
-  <label class="field"
-    ><span class="label">How to recognise it, one per line</span><textarea
-      class="textarea mono"
-      bind:value={identifiers}
-    ></textarea></label
-  >
   <div class="row">
     <button class="btn btn-primary" type="submit">Save changes</button>
     <button class="btn btn-quiet" type="button" onclick={oncancel}>Cancel · esc</button>

@@ -23,4 +23,5 @@ export const kindLabel: Record<string, string> = {
   chat: "chat",
   deep_dive: "deep dive",
   ask: "ask",
+  sketch: "blueprint",
 };

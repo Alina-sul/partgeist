@@ -2,6 +2,14 @@
 
 Short log of choices that are not obvious from the code. Newest first.
 
+## 2026-11-13 — Claude draws the blueprint; photos are not kept; identifiers dropped
+Alina reviewed the Canny sketch of a capacitor: a smudge, not a blueprint. Claude draws a
+proper SVG technical drawing (body, pins, polarity, dimension line, pin labels) from the
+identification in one text-only Sonnet call, ≈ $0.035, once per item, cached as
+`images/<item_id>/sketch.svg`; "redraw" is the only way to spend again. The photo is only
+staged for the identification call and deleted on resolve. The "how to recognise it" list was
+noise for her and cost output tokens on every identification, so it is gone (schema v3).
+
 ## 2026-11-12 — Photo as an image content block, not via the Read tool
 `--input-format stream-json` lets the prompt carry the JPEG inline, so identification runs
 with `--tools ""` in one turn. Measured 11.0k → 4.8k input tokens. Side effect: output is
@@ -39,9 +47,9 @@ Requirement: update the app while analyses run. `claude` is spawned in its own p
 with stdout to `jobs/<id>/stdout.json`; the worker polls pids and files. A rebuilt app ingests
 whatever finished in its absence. Simpler than a separate daemon.
 
-## 2026-11-12 — Local Canny sketch as the main image
-Zero tokens, deterministic, and it depicts the exact part in hand (legs, notches, markings),
-which is what the owner needs to match against. Original photo is kept and viewable.
+## 2026-11-12 — Local Canny sketch as the main image (superseded 2026-11-13)
+Zero tokens and deterministic, but phone photos are too blurry for edge detection to read as a
+blueprint. Replaced by Claude-drawn SVG, see above.
 
 ## 2026-11-12 — Fresh chat sessions with a compact item card
 Chat does not resume the identification session (that would re-read ~1 000 image tokens per
@@ -62,5 +70,5 @@ cheap in a web view and expensive in egui/iced. All logic stays in Rust; the UI 
 `apps/desktop/src/lib/types/*.ts`.
 
 ## 2026-11-12 — FTS row rebuilt in code, not triggers
-`reindex_item` concatenates notes and identifiers into one FTS row per item. Easier to reason
+`reindex_item` concatenates the item fields and its notes into one FTS row per item. Easier to reason
 about than six triggers and keeps all index logic in `search.rs`.

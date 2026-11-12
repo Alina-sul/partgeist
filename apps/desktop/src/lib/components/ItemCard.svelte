@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { fileUrl } from "$lib/api";
   import { href } from "$lib/router.svelte";
-  import { paths } from "$lib/stores/paths.svelte";
   import type { ItemSummary } from "$lib/types";
 
   let { item }: { item: ItemSummary } = $props();
-  const sketch = $derived(paths.imageUrl(item.primaryImageId, "sketch.png"));
+  const sketch = $derived(item.sketchPath ? fileUrl(item.sketchPath) : null);
 </script>
 
 <a class="card item-card" href={href(`/i/${item.id}`)}>
@@ -12,7 +12,7 @@
     {#if sketch}
       <img class="sketch" src={sketch} alt="" loading="lazy" />
     {:else}
-      <span class="label">no image</span>
+      <span class="label">no blueprint yet</span>
     {/if}
   </div>
   <div class="body">

@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnalyzeInput {
-    pub image_id: String,
+    /// Staged, downscaled photo (see `images::stage_photo`).
+    pub photo_path: String,
     pub model: String,
 }
 
@@ -18,6 +19,12 @@ pub struct ChatInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeepDiveInput {
+    pub item_id: String,
+    pub model: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SketchInput {
     pub item_id: String,
     pub model: String,
 }

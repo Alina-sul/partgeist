@@ -5,4 +5,5 @@ export type JobOutput =
   | ({ type: "analysis" } & AnalysisProposal)
   | { type: "chat"; messageId: string }
   | { type: "deep_dive"; itemId: string }
+  | { type: "sketch"; itemId: string }
   | { type: "ask"; question: string; answer: string; itemIds: Array<string> };

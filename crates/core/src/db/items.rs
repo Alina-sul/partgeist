@@ -4,11 +4,10 @@ use super::{new_id, now, Db};
 use crate::models::{Item, ItemDraft, ItemSummary};
 use crate::{Error, Result};
 
-const ITEM_COLS: &str = "id, category_id, title, part_number, description, used_for, identifiers,
-    deep_dive, count, primary_image_id, created_at, updated_at";
+const ITEM_COLS: &str = "id, category_id, title, part_number, description, used_for,
+    deep_dive, count, sketch_path, created_at, updated_at";
 
 fn row_to_item(r: &Row) -> rusqlite::Result<Item> {
-    let identifiers: String = r.get(6)?;
     Ok(Item {
         id: r.get(0)?,
         category_id: r.get(1)?,
@@ -16,12 +15,11 @@ fn row_to_item(r: &Row) -> rusqlite::Result<Item> {
         part_number: r.get(3)?,
         description: r.get(4)?,
         used_for: r.get::<_, Option<String>>(5)?.filter(|s| !s.trim().is_empty()),
-        identifiers: serde_json::from_str(&identifiers).unwrap_or_default(),
-        deep_dive: r.get(7)?,
-        count: r.get(8)?,
-        primary_image_id: r.get(9)?,
-        created_at: r.get(10)?,
-        updated_at: r.get(11)?,
+        deep_dive: r.get(6)?,
+        count: r.get(7)?,
+        sketch_path: r.get(8)?,
+        created_at: r.get(9)?,
+        updated_at: r.get(10)?,
     })
 }
 
@@ -30,7 +28,7 @@ fn clean_optional(s: Option<&str>) -> Option<&str> {
     s.map(str::trim).filter(|s| !s.is_empty())
 }
 
-const SUMMARY_COLS: &str = "id, category_id, title, part_number, count, primary_image_id,
+const SUMMARY_COLS: &str = "id, category_id, title, part_number, count, sketch_path,
     substr(description, 1, 140)";
 
 pub(super) fn row_to_summary(r: &Row) -> rusqlite::Result<ItemSummary> {
@@ -40,7 +38,7 @@ pub(super) fn row_to_summary(r: &Row) -> rusqlite::Result<ItemSummary> {
         title: r.get(2)?,
         part_number: r.get(3)?,
         count: r.get(4)?,
-        primary_image_id: r.get(5)?,
+        sketch_path: r.get(5)?,
         excerpt: r.get(6)?,
     })
 }
@@ -53,11 +51,11 @@ impl Db {
             .ok_or_else(|| Error::NotFound(format!("item {id}")))
     }
 
-    pub fn insert_item(&self, draft: &ItemDraft, primary_image_id: Option<&str>) -> Result<Item> {
+    pub fn insert_item(&self, draft: &ItemDraft) -> Result<Item> {
         let id = new_id();
         let ts = now();
         self.conn().execute(
-            &format!("INSERT INTO items({ITEM_COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,NULL,?8,?9,?10,?10)"),
+            &format!("INSERT INTO items({ITEM_COLS}) VALUES (?1,?2,?3,?4,?5,?6,NULL,?7,NULL,?8,?8)"),
             params![
                 id,
                 draft.category_id,
@@ -65,9 +63,7 @@ impl Db {
                 clean_optional(draft.part_number.as_deref()),
                 draft.description.trim(),
                 clean_optional(draft.used_for.as_deref()),
-                serde_json::to_string(&draft.identifiers)?,
                 draft.count.max(0),
-                primary_image_id,
                 ts,
             ],
         )?;
@@ -78,7 +74,7 @@ impl Db {
     pub fn update_item(&self, id: &str, draft: &ItemDraft) -> Result<Item> {
         self.conn().execute(
             "UPDATE items SET category_id=?2, title=?3, part_number=?4, description=?5, used_for=?6,
-                identifiers=?7, count=?8, updated_at=?9 WHERE id=?1",
+                count=?7, updated_at=?8 WHERE id=?1",
             params![
                 id,
                 draft.category_id,
@@ -86,7 +82,6 @@ impl Db {
                 clean_optional(draft.part_number.as_deref()),
                 draft.description.trim(),
                 clean_optional(draft.used_for.as_deref()),
-                serde_json::to_string(&draft.identifiers)?,
                 draft.count.max(0),
                 now(),
             ],
@@ -112,10 +107,10 @@ impl Db {
         Ok(())
     }
 
-    pub fn set_primary_image(&self, id: &str, image_id: &str) -> Result<()> {
+    pub fn set_sketch_path(&self, id: &str, path: &str) -> Result<()> {
         self.conn().execute(
-            "UPDATE items SET primary_image_id = ?2, updated_at = ?3 WHERE id = ?1",
-            params![id, image_id, now()],
+            "UPDATE items SET sketch_path = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, path, now()],
         )?;
         Ok(())
     }

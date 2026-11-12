@@ -1,18 +1,19 @@
 use std::path::PathBuf;
 
-use partgeist_core::models::{AnalysisDecision, Category, ImageRecord, Item, Job};
+use partgeist_core::models::{AnalysisDecision, Category, Item, Job};
 use tauri::State;
 
 use crate::state::{err, Core};
 
+/// Stages a photo for identification; returns the staged path to pass to `start_analysis`.
 #[tauri::command]
-pub fn import_photo(core: State<Core>, path: String) -> Result<ImageRecord, String> {
+pub fn import_photo(core: State<Core>, path: String) -> Result<String, String> {
     core.import_photo(&PathBuf::from(path)).map_err(err)
 }
 
 #[tauri::command]
-pub fn start_analysis(core: State<Core>, image_id: String) -> Result<Job, String> {
-    core.start_analysis(&image_id).map_err(err)
+pub fn start_analysis(core: State<Core>, photo_path: String) -> Result<Job, String> {
+    core.start_analysis(&photo_path).map_err(err)
 }
 
 #[tauri::command]
@@ -22,6 +23,11 @@ pub fn resolve_analysis(
     decision: AnalysisDecision,
 ) -> Result<Option<Item>, String> {
     core.resolve_analysis(&job_id, decision).map_err(err)
+}
+
+#[tauri::command]
+pub fn request_sketch(core: State<Core>, item_id: String) -> Result<Job, String> {
+    core.request_sketch(&item_id).map_err(err)
 }
 
 #[tauri::command]

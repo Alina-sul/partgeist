@@ -30,13 +30,12 @@ pub struct Item {
     pub description: String,
     /// What people use it for. `None` for self-explanatory things (a screwdriver).
     pub used_for: Option<String>,
-    /// Visual cues to tell it apart from similar parts.
-    pub identifiers: Vec<String>,
     /// Long explanation, generated on demand and cached.
     pub deep_dive: Option<String>,
     #[ts(type = "number")]
     pub count: i64,
-    pub primary_image_id: Option<String>,
+    /// Absolute path of the Claude-drawn SVG blueprint; `None` until the sketch job finishes.
+    pub sketch_path: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -52,22 +51,9 @@ pub struct ItemSummary {
     pub part_number: Option<String>,
     #[ts(type = "number")]
     pub count: i64,
-    pub primary_image_id: Option<String>,
+    pub sketch_path: Option<String>,
     /// Short excerpt (search: the matching snippet; grids: start of description).
     pub excerpt: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct ImageRecord {
-    pub id: String,
-    pub item_id: Option<String>,
-    pub original_path: String,
-    pub analysis_path: String,
-    pub thumb_path: String,
-    pub sketch_path: String,
-    pub created_at: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -149,6 +135,8 @@ pub enum JobKind {
     Chat,
     DeepDive,
     Ask,
+    /// Draw the SVG blueprint for an item.
+    Sketch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -170,7 +158,8 @@ pub struct Job {
     pub kind: JobKind,
     pub status: JobStatus,
     pub item_id: Option<String>,
-    pub image_id: Option<String>,
+    /// Staged photo an analysis job reads; deleted once the analysis is resolved.
+    pub photo_path: Option<String>,
     /// Kind-specific result, present when `status == Done`.
     pub output: Option<JobOutput>,
     pub error: Option<String>,
@@ -192,6 +181,9 @@ pub enum JobOutput {
         message_id: String,
     },
     DeepDive {
+        item_id: String,
+    },
+    Sketch {
         item_id: String,
     },
     /// Answer to a free-form question over the whole catalogue.
@@ -232,7 +224,6 @@ pub struct AnalysisProposal {
     pub category_path: Vec<String>,
     pub description: String,
     pub used_for: Option<String>,
-    pub identifiers: Vec<String>,
     /// 0..1, Claude's own confidence in the identification.
     pub confidence: f64,
     /// Existing item Claude believes is the same part, if any.
@@ -251,7 +242,6 @@ pub struct ItemDraft {
     pub category_id: String,
     pub description: String,
     pub used_for: Option<String>,
-    pub identifiers: Vec<String>,
     #[ts(type = "number")]
     pub count: i64,
 }

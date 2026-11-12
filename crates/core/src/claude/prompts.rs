@@ -4,6 +4,8 @@ use crate::models::{Category, Item, ItemSummary};
 
 pub const ANALYSIS_SYSTEM_PROMPT: &str = "You identify electronic, audio and technical parts from photos for a beginner's parts catalogue. Be precise, plain-spoken and brief. Never invent part numbers you cannot read. The owner knows nothing about electronics: for every electronic component, module, chip or board always fill description AND used_for. For self-explanatory everyday objects (hand tools, plain cables, screws) keep description to one sentence and set used_for to null.";
 
+pub const SKETCH_SYSTEM_PROMPT: &str = "You draw engineering blueprint sketches of electronic and technical parts as SVG. Style: black ink on a white #ffffff background rect, clean technical line drawing, 1.5px strokes, no fill except white, no colour, no gradients, no text except short pin/lead labels and one title line in a monospace font at the bottom. Include: the body from its most recognisable view, leads or pins, polarity or orientation marks, one thin dimension line with the typical size. viewBox 0 0 600 600, drawing centred and filling about 70% of the canvas. Output only the SVG markup. No <script>, no external references.";
+
 pub const DEEP_DIVE_SYSTEM_PROMPT: &str = "You write clear, concrete explanations of electronic and technical parts for a curious beginner. Plain language, short paragraphs, markdown headings and lists only.";
 
 /// JSON Schema enforced by `--json-schema`.
@@ -11,7 +13,7 @@ pub fn analysis_schema() -> serde_json::Value {
     serde_json::json!({
         "type": "object",
         "additionalProperties": false,
-        "required": ["title", "category_path", "description", "identifiers", "confidence"],
+        "required": ["title", "category_path", "description", "confidence"],
         "properties": {
             "title": {"type": "string", "description": "Short generic name, e.g. 'NE555 timer IC' or '10 kΩ resistor'"},
             "part_number": {"type": ["string", "null"], "description": "Marking or part number if legible"},
@@ -19,8 +21,6 @@ pub fn analysis_schema() -> serde_json::Value {
                 "description": "Category names from root to leaf. Reuse existing names; add at most one new leaf."},
             "description": {"type": "string", "description": "What it is, 2-3 plain sentences for a beginner"},
             "used_for": {"type": ["string", "null"], "description": "What people build with it, 1-2 sentences. null for self-explanatory everyday things (screwdriver, pliers, plain cable)."},
-            "identifiers": {"type": "array", "items": {"type": "string"}, "maxItems": 5,
-                "description": "Visual cues to recognise it: package, pin count, markings, colour bands"},
             "confidence": {"type": "number", "minimum": 0, "maximum": 1},
             "existing_item_id": {"type": ["string", "null"], "description": "id from the catalogue list if this is the same part"}
         }
@@ -74,9 +74,6 @@ pub fn chat_system_prompt(item: &Item, trail: &[String], notes: &[String]) -> St
     s.push_str(&format!("What it is: {}\n", item.description));
     if let Some(u) = &item.used_for {
         s.push_str(&format!("Used for: {u}\n"));
-    }
-    if !item.identifiers.is_empty() {
-        s.push_str(&format!("Identifiers: {}\n", item.identifiers.join("; ")));
     }
     if !notes.is_empty() {
         s.push_str("User notes:\n");
@@ -139,4 +136,18 @@ pub fn deep_dive_prompt(item: &Item, trail: &[String]) -> String {
         item.description,
         item.used_for.as_deref().unwrap_or("-")
     )
+}
+
+/// One-line brief for the blueprint; the description carries the shape and marking hints.
+pub fn sketch_prompt(item: &Item, trail: &[String]) -> String {
+    let mut s = format!("Draw: {}", item.title);
+    if let Some(pn) = &item.part_number {
+        s.push_str(&format!(" ({pn})"));
+    }
+    if !trail.is_empty() {
+        s.push_str(&format!(" — {}", trail.join(" > ")));
+    }
+    s.push_str(". ");
+    s.push_str(&item.description);
+    s
 }

@@ -9,6 +9,5 @@ export type ItemDraft = {
   categoryId: string;
   description: string;
   usedFor: string | null;
-  identifiers: Array<string>;
   count: number;
 };

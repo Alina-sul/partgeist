@@ -11,7 +11,10 @@ export type Job = {
   kind: JobKind;
   status: JobStatus;
   itemId: string | null;
-  imageId: string | null;
+  /**
+   * Staged photo an analysis job reads; deleted once the analysis is resolved.
+   */
+  photoPath: string | null;
   /**
    * Kind-specific result, present when `status == Done`.
    */

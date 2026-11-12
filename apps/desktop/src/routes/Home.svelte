@@ -39,7 +39,7 @@
     title: it.title,
     partNumber: it.partNumber,
     count: it.count,
-    primaryImageId: it.primaryImageId,
+    sketchPath: it.sketchPath,
     excerpt: it.description.slice(0, 140),
   });
 

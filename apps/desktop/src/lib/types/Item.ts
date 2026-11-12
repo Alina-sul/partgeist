@@ -14,15 +14,14 @@ export type Item = {
    */
   usedFor: string | null;
   /**
-   * Visual cues to tell it apart from similar parts.
-   */
-  identifiers: Array<string>;
-  /**
    * Long explanation, generated on demand and cached.
    */
   deepDive: string | null;
   count: number;
-  primaryImageId: string | null;
+  /**
+   * Absolute path of the Claude-drawn SVG blueprint; `None` until the sketch job finishes.
+   */
+  sketchPath: string | null;
   createdAt: string;
   updatedAt: string;
 };

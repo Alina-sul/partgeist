@@ -1,4 +1,4 @@
-use partgeist_core::models::{Build, ChatMessage, ImageRecord, Item, ItemDraft, Job, Note, NoteSource};
+use partgeist_core::models::{Build, ChatMessage, Item, ItemDraft, Job, Note, NoteSource};
 use serde::Serialize;
 use tauri::State;
 
@@ -22,21 +22,6 @@ pub fn adjust_count(core: State<Core>, id: String, delta: i64) -> Result<Item, S
 #[tauri::command]
 pub fn delete_item(core: State<Core>, id: String) -> Result<(), String> {
     core.delete_item(&id).map_err(err)
-}
-
-#[tauri::command]
-pub fn add_item_photo(core: State<Core>, item_id: String, path: String) -> Result<ImageRecord, String> {
-    core.add_item_photo(&item_id, &std::path::PathBuf::from(path)).map_err(err)
-}
-
-#[tauri::command]
-pub fn list_item_images(core: State<Core>, item_id: String) -> Result<Vec<ImageRecord>, String> {
-    core.item_images(&item_id).map_err(err)
-}
-
-#[tauri::command]
-pub fn set_primary_image(core: State<Core>, item_id: String, image_id: String) -> Result<(), String> {
-    core.set_primary_image(&item_id, &image_id).map_err(err)
 }
 
 #[tauri::command]

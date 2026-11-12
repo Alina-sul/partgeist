@@ -9,8 +9,8 @@ API. Plan and decisions: `docs/PLAN.md`, `docs/DECISIONS.md`.
 
 | Path | What |
 |---|---|
-| `crates/core` | `partgeist-core`: SQLite (rusqlite + FTS5), image variants + Canny sketch, Claude runner, durable job worker, `Partgeist` service façade. No UI deps. |
-| `crates/cli` | `partgeist` dev CLI: `sketch`, `analyze`, `search`, `categories`, `usage`. Fastest way to test without the GUI. |
+| `crates/core` | `partgeist-core`: SQLite (rusqlite + FTS5), photo staging + Claude-drawn SVG blueprints, Claude runner, durable job worker, `Partgeist` service façade. No UI deps. |
+| `crates/cli` | `partgeist` dev CLI: `analyze`, `sketch`, `chat`, `ask`, `search`, `categories`, `usage`. Fastest way to test without the GUI. |
 | `apps/desktop/src-tauri` | Tauri shell. `commands/*.rs` are thin 1:1 wrappers over `Partgeist`; `lib.rs` wires state + emits `job-updated`. |
 | `apps/desktop/src` | Svelte 5 UI. `lib/api.ts` = typed IPC wrappers; `lib/types/` = **generated** from Rust (`pnpm gen:types`), never hand-edit. `styles/tokens.css` = all visual constants. |
 | `crates/core/tests` | Integration tests (catalogue, Claude output parsing). |
@@ -25,7 +25,8 @@ cd apps/desktop && pnpm -s check && pnpm -s format:check     # svelte-check + pr
 cd apps/desktop && pnpm -s gen:types                          # after changing crates/core/src/models.rs
 cd apps/desktop && pnpm tauri dev                             # run the app
 cd apps/desktop && pnpm tauri build                           # .app + .dmg in src-tauri/target/release/bundle
-cargo run -q -p partgeist -- --data-dir /tmp/pg analyze photo.jpg --save   # identify (+ save), no GUI
+cargo run -q -p partgeist -- --data-dir /tmp/pg analyze photo.jpg --save   # identify (+ save + blueprint), no GUI
+cargo run -q -p partgeist -- --data-dir /tmp/pg sketch <item-id>            # redraw an item's blueprint
 cargo run -q -p partgeist -- --data-dir /tmp/pg chat <item-id> "question"   # streamed chat
 cargo run -q -p partgeist -- --data-dir /tmp/pg ask "what can blink an LED"  # ask the catalogue
 ```

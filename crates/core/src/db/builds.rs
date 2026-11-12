@@ -102,7 +102,7 @@ impl Db {
     pub fn list_build_items(&self, build_id: &str) -> Result<Vec<BuildItem>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT i.id, i.category_id, i.title, i.part_number, i.count, i.primary_image_id,
+            "SELECT i.id, i.category_id, i.title, i.part_number, i.count, i.sketch_path,
                     substr(i.description, 1, 140), bi.quantity
              FROM build_items bi JOIN items i ON i.id = bi.item_id
              WHERE bi.build_id = ?1 ORDER BY i.title",

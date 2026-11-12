@@ -9,7 +9,6 @@ export type { ChatMessage } from "./ChatMessage";
 export type { ChatRole } from "./ChatRole";
 export type { Crumb } from "./Crumb";
 export type { ExportFormat } from "./ExportFormat";
-export type { ImageRecord } from "./ImageRecord";
 export type { Item } from "./Item";
 export type { ItemDraft } from "./ItemDraft";
 export type { ItemSummary } from "./ItemSummary";

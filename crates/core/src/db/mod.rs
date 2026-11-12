@@ -4,7 +4,6 @@
 mod builds;
 mod categories;
 mod chats;
-mod images;
 mod items;
 pub(crate) mod jobs;
 mod notes;
@@ -22,9 +21,26 @@ const SCHEMA: &str = include_str!("schema.sql");
 
 /// Incremental migrations for databases created by older versions. `schema.sql` always
 /// describes the current shape (for fresh databases); each entry here upgrades one version.
-const MIGRATIONS: &[(i64, &str)] =
-    &[(2, "ALTER TABLE builds ADD COLUMN status TEXT NOT NULL DEFAULT 'planned'")];
-const SCHEMA_VERSION: i64 = 2;
+const MIGRATIONS: &[(i64, &str)] = &[
+    (2, "ALTER TABLE builds ADD COLUMN status TEXT NOT NULL DEFAULT 'planned'"),
+    // Photos are no longer stored and identifiers are gone; the blueprint is an SVG per item.
+    (
+        3,
+        "ALTER TABLE items ADD COLUMN sketch_path TEXT;
+         ALTER TABLE items DROP COLUMN identifiers;
+         ALTER TABLE items DROP COLUMN primary_image_id;
+         DROP TABLE IF EXISTS images;
+         ALTER TABLE jobs RENAME COLUMN image_id TO photo_path;
+         DROP TABLE IF EXISTS items_fts;
+         CREATE VIRTUAL TABLE items_fts USING fts5(item_id UNINDEXED, title, part_number, description,
+             used_for, notes, tokenize = 'porter unicode61');
+         INSERT INTO items_fts(item_id, title, part_number, description, used_for, notes)
+             SELECT id, title, COALESCE(part_number, ''), description, COALESCE(used_for, ''),
+                    COALESCE((SELECT group_concat(body, char(10)) FROM notes WHERE notes.item_id = items.id), '')
+             FROM items;",
+    ),
+];
+const SCHEMA_VERSION: i64 = 3;
 
 pub struct Db {
     conn: Mutex<Connection>,

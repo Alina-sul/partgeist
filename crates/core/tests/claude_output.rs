@@ -53,7 +53,7 @@ fn ask_prompt_truncates_descriptions() {
         title: "LM386".into(),
         part_number: Some("LM386N".into()),
         count: 2,
-        primary_image_id: None,
+        sketch_path: None,
         excerpt: "x".repeat(300),
     }];
     let p = ask_prompt("something to amplify a speaker", &items, 40);
@@ -86,7 +86,7 @@ fn analysis_prompt_is_compact_and_lists_catalogue() {
         title: "10 kΩ resistor".into(),
         part_number: None,
         count: 4,
-        primary_image_id: None,
+        sketch_path: None,
         excerpt: String::new(),
     }];
     let p = analysis_prompt(&cats, &existing);

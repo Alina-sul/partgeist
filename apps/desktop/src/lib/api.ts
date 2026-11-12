@@ -13,7 +13,6 @@ import type {
   Category,
   ChatMessage,
   Crumb,
-  ImageRecord,
   Item,
   ItemDraft,
   ItemSummary,
@@ -49,16 +48,8 @@ export const updateItem = (id: string, draft: ItemDraft) =>
 export const adjustCount = (id: string, delta: number) =>
   invoke<Item>("adjust_count", { id, delta });
 export const deleteItem = (id: string) => invoke<void>("delete_item", { id });
-export const listItemImages = (itemId: string) =>
-  invoke<ImageRecord[]>("list_item_images", { itemId });
-export const setPrimaryImage = (itemId: string, imageId: string) =>
-  invoke<void>("set_primary_image", { itemId, imageId });
 export const buildsUsingItem = (itemId: string) =>
   invoke<BuildUsage[]>("builds_using_item", { itemId });
-/** Attach another photo to an existing item, no identification. */
-export const addItemPhoto = (itemId: string, path: string) =>
-  invoke<ImageRecord>("add_item_photo", { itemId, path });
-
 // --- notes -------------------------------------------------------------------------------
 export const listNotes = (itemId: string) => invoke<Note[]>("list_notes", { itemId });
 export const addNote = (itemId: string, body: string, source: NoteSource = "user") =>
@@ -76,8 +67,11 @@ export const requestDeepDive = (itemId: string) => invoke<Job>("request_deep_div
 export const askCatalogue = (question: string) => invoke<Job>("ask_catalogue", { question });
 
 // --- photos & identification ---------------------------------------------------------------
-export const importPhoto = (path: string) => invoke<ImageRecord>("import_photo", { path });
-export const startAnalysis = (imageId: string) => invoke<Job>("start_analysis", { imageId });
+/** Stages a downscaled copy for identification; the photo itself is never kept. */
+export const importPhoto = (path: string) => invoke<string>("import_photo", { path });
+export const startAnalysis = (photoPath: string) => invoke<Job>("start_analysis", { photoPath });
+/** Ask Claude to (re)draw the item's SVG blueprint. */
+export const requestSketch = (itemId: string) => invoke<Job>("request_sketch", { itemId });
 export const resolveAnalysis = (jobId: string, decision: AnalysisDecision) =>
   invoke<Item | null>("resolve_analysis", { jobId, decision });
 export const categoryForPath = (path: string[]) => invoke<Category>("category_for_path", { path });
@@ -117,5 +111,5 @@ export const onJob = (handler: (job: Job) => void): Promise<UnlistenFn> =>
 export const onJobDelta = (handler: (delta: JobDelta) => void): Promise<UnlistenFn> =>
   listen<JobDelta>("job-delta", (e) => handler(e.payload));
 
-/** Turns an absolute path from an ImageRecord into a URL the webview may load. */
+/** Turns an absolute path (blueprint, staged photo) into a URL the webview may load. */
 export const fileUrl = (absolutePath: string) => convertFileSrc(absolutePath);

@@ -9,7 +9,7 @@ export type ItemSummary = {
   title: string;
   partNumber: string | null;
   count: number;
-  primaryImageId: string | null;
+  sketchPath: string | null;
   /**
    * Short excerpt (search: the matching snippet; grids: start of description).
    */

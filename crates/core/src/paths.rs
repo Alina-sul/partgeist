@@ -23,6 +23,7 @@ impl Paths {
     pub fn at(root: &Path) -> Result<Self> {
         let paths = Self { root: root.to_path_buf() };
         std::fs::create_dir_all(paths.images_dir())?;
+        std::fs::create_dir_all(paths.photos_dir())?;
         std::fs::create_dir_all(paths.jobs_dir())?;
         Ok(paths)
     }
@@ -33,8 +34,13 @@ impl Paths {
     pub fn images_dir(&self) -> PathBuf {
         self.root.join("images")
     }
-    pub fn image_dir(&self, image_id: &str) -> PathBuf {
-        self.images_dir().join(image_id)
+    /// Per-item folder holding the blueprint.
+    pub fn item_image_dir(&self, item_id: &str) -> PathBuf {
+        self.images_dir().join(item_id)
+    }
+    /// Photos waiting for identification; deleted once the analysis is resolved.
+    pub fn photos_dir(&self) -> PathBuf {
+        self.root.join("photos")
     }
     pub fn jobs_dir(&self) -> PathBuf {
         self.root.join("jobs")

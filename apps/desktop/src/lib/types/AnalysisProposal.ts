@@ -12,7 +12,6 @@ export type AnalysisProposal = {
   categoryPath: Array<string>;
   description: string;
   usedFor: string | null;
-  identifiers: Array<string>;
   /**
    * 0..1, Claude's own confidence in the identification.
    */

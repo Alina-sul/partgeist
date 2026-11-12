@@ -19,25 +19,13 @@ CREATE TABLE IF NOT EXISTS items (
     part_number      TEXT,
     description      TEXT NOT NULL DEFAULT '',
     used_for         TEXT,
-    identifiers      TEXT NOT NULL DEFAULT '[]',
     deep_dive        TEXT,
     count            INTEGER NOT NULL DEFAULT 1,
-    primary_image_id TEXT,
+    sketch_path      TEXT,
     created_at       TEXT NOT NULL,
     updated_at       TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS items_category ON items(category_id);
-
-CREATE TABLE IF NOT EXISTS images (
-    id            TEXT PRIMARY KEY,
-    item_id       TEXT REFERENCES items(id) ON DELETE SET NULL,
-    original_path TEXT NOT NULL,
-    analysis_path TEXT NOT NULL,
-    thumb_path    TEXT NOT NULL,
-    sketch_path   TEXT NOT NULL,
-    created_at    TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS images_item ON images(item_id);
 
 CREATE TABLE IF NOT EXISTS notes (
     id         TEXT PRIMARY KEY,
@@ -85,7 +73,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     kind          TEXT NOT NULL,
     status        TEXT NOT NULL,
     item_id       TEXT,
-    image_id      TEXT,
+    photo_path    TEXT,
     input         TEXT NOT NULL,
     output        TEXT,
     error         TEXT,
@@ -110,7 +98,6 @@ CREATE VIRTUAL TABLE IF NOT EXISTS items_fts USING fts5(
     part_number,
     description,
     used_for,
-    identifiers,
     notes,
     tokenize = 'porter unicode61'
 );

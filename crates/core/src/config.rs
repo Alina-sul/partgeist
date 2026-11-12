@@ -2,15 +2,6 @@
 
 /// Longest edge of the image handed to Claude. ~1024×768 ≈ 1 000 image tokens.
 pub const ANALYSIS_MAX_EDGE: u32 = 1024;
-/// Longest edge of grid thumbnails.
-pub const THUMB_MAX_EDGE: u32 = 480;
-/// Longest edge of the blueprint sketch.
-pub const SKETCH_MAX_EDGE: u32 = 1200;
-/// Gaussian blur before edge detection; higher = fewer, cleaner lines.
-pub const SKETCH_BLUR_SIGMA: f32 = 1.6;
-/// Canny thresholds. Low keeps weak edges connected to strong ones.
-pub const SKETCH_CANNY_LOW: f32 = 18.0;
-pub const SKETCH_CANNY_HIGH: f32 = 48.0;
 /// JPEG quality for derived variants.
 pub const JPEG_QUALITY: u8 = 82;
 
@@ -28,6 +19,10 @@ pub const JOB_MAX_BUDGET_USD: &str = "0.60";
 /// Turn caps per job kind.
 pub const ANALYZE_MAX_TURNS: u32 = 4;
 pub const CHAT_MAX_TURNS: u32 = 6;
+/// Blueprint drawing is a single text-only turn.
+pub const SKETCH_MAX_TURNS: u32 = 1;
+/// Largest SVG blueprint we accept from Claude; anything bigger is a runaway, not a drawing.
+pub const SKETCH_MAX_BYTES: usize = 64 * 1024;
 
 /// Default search result size.
 pub const SEARCH_LIMIT: usize = 60;

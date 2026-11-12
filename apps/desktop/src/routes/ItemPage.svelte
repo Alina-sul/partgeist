@@ -1,13 +1,11 @@
 <script lang="ts">
   import {
-    addItemPhoto,
     adjustCount,
     buildsUsingItem,
     categoryTrail,
     deleteItem,
     getItem,
-    listItemImages,
-    setPrimaryImage,
+    requestSketch,
     updateItem,
     type BuildUsage,
   } from "$lib/api";
@@ -21,13 +19,13 @@
   import NotesSection from "$lib/components/NotesSection.svelte";
   import { href, navigate, router } from "$lib/router.svelte";
   import { categories } from "$lib/stores/categories.svelte";
+  import { jobs } from "$lib/stores/jobs.svelte";
   import { run } from "$lib/stores/toast.svelte";
   import { ui } from "$lib/stores/ui.svelte";
-  import type { Crumb, ImageRecord, Item, ItemDraft } from "$lib/types";
+  import type { Crumb, Item, ItemDraft } from "$lib/types";
 
   const id = $derived(router.current.params.id ?? "");
   let item = $state<Item | null>(null);
-  let images = $state<ImageRecord[]>([]);
   let trail = $state<Crumb[]>([]);
   let usage = $state<BuildUsage[]>([]);
   let editing = $state(false);
@@ -39,12 +37,7 @@
     const it = await run(getItem(id));
     if (!it) return;
     item = it;
-    const [imgs, t, u] = await Promise.all([
-      run(listItemImages(id)),
-      run(categoryTrail(it.categoryId)),
-      run(buildsUsingItem(id)),
-    ]);
-    if (imgs) images = imgs;
+    const [t, u] = await Promise.all([run(categoryTrail(it.categoryId)), run(buildsUsingItem(id))]);
     if (t) {
       trail = t;
       ui.setCrumbs([...t, { id: `#/i/${it.id}`, name: it.title }]);
@@ -56,8 +49,33 @@
     void id;
     editing = false;
     chatOpen = false;
+    seenSketch = undefined;
     void load();
   });
+
+  // Blueprint jobs for this item: show progress, reload once a drawing lands.
+  const sketchJobs = $derived(jobs.all.filter((j) => j.kind === "sketch" && j.itemId === id));
+  const sketchPending = $derived(
+    sketchJobs.some((j) => j.status === "queued" || j.status === "running"),
+  );
+  const sketchError = $derived(
+    sketchPending ? null : (sketchJobs.find((j) => j.status === "failed")?.error ?? null),
+  );
+  let seenSketch = $state<string | null | undefined>(undefined);
+  $effect(() => {
+    const done = sketchJobs.find((j) => j.status === "done");
+    const key = done ? `${done.id}:${done.updatedAt}` : null;
+    if (seenSketch === undefined) seenSketch = key;
+    else if (key !== seenSketch) {
+      seenSketch = key;
+      if (key) void load();
+    }
+  });
+
+  async function redraw() {
+    const j = await run(requestSketch(id));
+    if (j) jobs.put(j);
+  }
 
   $effect(() => {
     const onkey = (e: KeyboardEvent) => {
@@ -95,16 +113,6 @@
       navigate(item ? `/c/${item.categoryId}` : "/");
     }
   }
-
-  async function makePrimary(imageId: string) {
-    await run(setPrimaryImage(id, imageId));
-    await load();
-  }
-
-  async function addPhotos(paths: string[]) {
-    for (const p of paths) await run(addItemPhoto(id, p));
-    await load();
-  }
 </script>
 
 {#if item}
@@ -112,10 +120,10 @@
     <div class="cols">
       <div class="left">
         <ImagePanel
-          {images}
-          primaryId={item.primaryImageId}
-          onsetprimary={makePrimary}
-          onaddphotos={addPhotos}
+          sketchPath={item.sketchPath}
+          pending={sketchPending}
+          error={sketchError}
+          onredraw={redraw}
         />
       </div>
 
@@ -142,7 +150,7 @@
             <button class="link" onclick={() => (editing = true)}>edit</button>
             {#if confirmDelete}
               <Confirm
-                message="Delete this item and its photos?"
+                message="Delete this item?"
                 onconfirm={remove}
                 oncancel={() => (confirmDelete = false)}
               />
@@ -160,15 +168,6 @@
             <section>
               <div class="label">Used for</div>
               <p class="prose">{item.usedFor}</p>
-            </section>
-          {/if}
-
-          {#if item.identifiers.length}
-            <section>
-              <div class="label">How to recognise it</div>
-              <ul class="ids prose">
-                {#each item.identifiers as s, i (i)}<li>{s}</li>{/each}
-              </ul>
             </section>
           {/if}
 
@@ -266,13 +265,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-  }
-  .ids {
-    margin: 0;
-    padding-left: 1.2em;
-  }
-  .ids li + li {
-    margin-top: 4px;
   }
   .builds {
     list-style: none;
