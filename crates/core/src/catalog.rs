@@ -8,7 +8,9 @@ use std::sync::Arc;
 use crate::db::Db;
 use crate::export;
 use crate::images;
-use crate::jobs::{AnalyzeInput, AskInput, ChatInput, DeepDiveInput, Listeners, SketchInput, Worker};
+use crate::jobs::{
+    AnalyzeInput, AskInput, ChatInput, DeepDiveInput, Listeners, SketchInput, TranslateInput, Worker,
+};
 use crate::models::*;
 use crate::paths::Paths;
 use crate::{Error, Result};
@@ -128,6 +130,26 @@ impl Partgeist {
             let _ = std::fs::remove_file(photo);
         }
         Ok(result)
+    }
+
+    /// Queues a translation of the item into the current UI language. `None` when the item is
+    /// already in that language, already translated, or a translation is in flight.
+    pub fn request_translation(&self, item_id: &str) -> Result<Option<Job>> {
+        let item = self.db.get_item(item_id)?;
+        let settings = self.db.settings()?;
+        let lang = settings.language;
+        if item.language == lang
+            || self.db.has_translation(item_id, lang)?
+            || self.db.has_active_job(JobKind::Translate, item_id)?
+        {
+            return Ok(None);
+        }
+        let input = serde_json::to_value(TranslateInput {
+            item_id: item_id.into(),
+            lang,
+            model: settings.model_chat,
+        })?;
+        Ok(Some(self.db.insert_job(JobKind::Translate, Some(item_id), None, &input)?))
     }
 
     /// Queues a blueprint drawing for the item; replaces any existing sketch when it finishes.

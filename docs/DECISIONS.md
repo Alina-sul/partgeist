@@ -2,6 +2,15 @@
 
 Short log of choices that are not obvious from the code. Newest first.
 
+## 2026-11-13 — Items keep their source language; translations are cached per language
+`items.language` records what Claude wrote in. Reading an item or a summary joins
+`item_translations` on the *current* UI language (a subquery on `settings`), so grids and
+search show the translation without any API change. The item page asks for a translation job
+(`request_translation`, ≈ 150 output tokens, deduplicated against cached rows and in-flight
+jobs) when the item's language differs and nothing is cached. Editing clears the cache.
+The quick EN/עב toggle only writes the setting. Miriam Libre (not Cousine) renders Hebrew:
+monospaced Hebrew looked wrong to Alina.
+
 ## 2026-11-13 — No predefined categories
 The catalogue starts empty. Claude proposes an English path (1-3 levels) for each new part and
 `category_for_path` creates what is missing; the user can rename or move things later.

@@ -14,6 +14,7 @@ fn kind_str(k: JobKind) -> &'static str {
         JobKind::DeepDive => "deep_dive",
         JobKind::Ask => "ask",
         JobKind::Sketch => "sketch",
+        JobKind::Translate => "translate",
     }
 }
 fn status_str(s: JobStatus) -> &'static str {
@@ -30,6 +31,7 @@ fn parse_kind(s: &str) -> JobKind {
         "chat" => JobKind::Chat,
         "ask" => JobKind::Ask,
         "sketch" => JobKind::Sketch,
+        "translate" => JobKind::Translate,
         _ => JobKind::DeepDive,
     }
 }
@@ -85,6 +87,16 @@ impl Db {
             params![id, kind_str(kind), item_id, photo_path, input.to_string(), ts],
         )?;
         self.get_job(&id)
+    }
+
+    /// A job of this kind is queued or running for the item.
+    pub fn has_active_job(&self, kind: JobKind, item_id: &str) -> Result<bool> {
+        let n: i64 = self.conn().query_row(
+            "SELECT COUNT(*) FROM jobs WHERE kind = ?1 AND item_id = ?2 AND status IN ('queued', 'running')",
+            params![kind_str(kind), item_id],
+            |r| r.get(0),
+        )?;
+        Ok(n > 0)
     }
 
     pub fn get_job(&self, id: &str) -> Result<Job> {

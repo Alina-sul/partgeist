@@ -75,6 +75,7 @@
   }
   .title {
     font-size: 20px;
+    font-weight: 500;
   }
   .count {
     color: var(--ink-2);

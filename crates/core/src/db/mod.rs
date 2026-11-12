@@ -9,6 +9,7 @@ pub(crate) mod jobs;
 mod notes;
 mod search;
 mod settings;
+mod translations;
 
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -47,8 +48,16 @@ const MIGRATIONS: &[(i64, &str)] = &[
             AND id NOT IN (SELECT parent_id FROM categories WHERE parent_id IS NOT NULL
                            AND id IN (SELECT category_id FROM items));",
     ),
+    (
+        6,
+        "ALTER TABLE items ADD COLUMN language TEXT NOT NULL DEFAULT 'en';
+         CREATE TABLE IF NOT EXISTS item_translations (
+             item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE, lang TEXT NOT NULL,
+             title TEXT NOT NULL, description TEXT NOT NULL, used_for TEXT, created_at TEXT NOT NULL,
+             PRIMARY KEY (item_id, lang));",
+    ),
 ];
-const SCHEMA_VERSION: i64 = 5;
+const SCHEMA_VERSION: i64 = 6;
 
 pub struct Db {
     conn: Mutex<Connection>,

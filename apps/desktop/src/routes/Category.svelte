@@ -16,6 +16,7 @@
 
   $effect(() => {
     const cid = id;
+    void i18n.lang;
     void run(categoryTrail(cid)).then((t) => t && ui.setCrumbs(t));
     void run(listItemsInCategory(cid)).then((r) => r && (items = r));
   });

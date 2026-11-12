@@ -1,6 +1,8 @@
 mod common;
 
-use partgeist_core::models::{AnalysisDecision, BuildStatus, ExportFormat, ItemDraft, JobKind, NoteSource};
+use partgeist_core::models::{
+    AnalysisDecision, BuildStatus, ExportFormat, ItemDraft, ItemText, JobKind, Language, NoteSource,
+};
 
 fn draft(app: &partgeist_core::Partgeist, title: &str) -> ItemDraft {
     let cat = app.category_for_path(&["Electronics".into(), "Integrated Circuits".into()]).unwrap();
@@ -240,4 +242,36 @@ fn settings_round_trip() {
     let saved = app.save_settings(&s).unwrap();
     assert_eq!(saved.model_chat, "sonnet");
     assert!(saved.chat_web_tools);
+}
+
+#[test]
+fn items_remember_their_language_and_show_cached_translations() {
+    let (_d, app) = common::app();
+    let item = app.db().insert_item(&draft(&app, "NE555 timer IC")).unwrap();
+    assert_eq!(item.language, Language::En);
+    assert!(item.display.is_none());
+
+    let mut s = app.settings().unwrap();
+    s.language = Language::He;
+    app.save_settings(&s).unwrap();
+    assert!(app.item(&item.id).unwrap().display.is_none(), "nothing cached yet");
+    let job = app.request_translation(&item.id).unwrap().expect("translation queued");
+    assert_eq!(job.kind, JobKind::Translate);
+    assert!(app.request_translation(&item.id).unwrap().is_none(), "no duplicate while in flight");
+
+    let he = ItemText {
+        title: "שבב טיימר NE555".into(), description: "שבב תזמון.".into(), used_for: None
+    };
+    app.db().set_translation(&item.id, Language::He, &he).unwrap();
+    let shown = app.item(&item.id).unwrap();
+    assert_eq!(shown.title, "NE555 timer IC", "source text untouched");
+    assert_eq!(shown.display.as_ref().map(|t| t.title.as_str()), Some("שבב טיימר NE555"));
+    assert_eq!(app.recent_items(5).unwrap()[0].title, "שבב טיימר NE555", "grids show the translation");
+
+    app.update_item(&item.id, &draft(&app, "NE555 timer IC v2")).unwrap();
+    assert!(app.item(&item.id).unwrap().display.is_none(), "editing drops stale translations");
+
+    s.language = Language::En;
+    app.save_settings(&s).unwrap();
+    assert!(app.request_translation(&item.id).unwrap().is_none(), "same language: nothing to do");
 }

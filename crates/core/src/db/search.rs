@@ -3,6 +3,7 @@
 
 use rusqlite::params;
 
+use super::translations::CURRENT_LANG;
 use super::Db;
 use crate::config::SEARCH_LIMIT;
 use crate::models::ItemSummary;
@@ -32,14 +33,15 @@ impl Db {
             return Ok(Vec::new());
         };
         let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT i.id, i.category_id, i.title, i.part_number, i.count, i.sketch_path, i.color,
-                    snippet(items_fts, -1, '', '', '…', 18)
-             FROM items_fts JOIN items i ON i.id = items_fts.item_id
-             WHERE items_fts MATCH ?1
-             ORDER BY bm25(items_fts, 0.0, 8.0, 6.0, 2.0, 3.0, 1.5)
-             LIMIT ?2",
-        )?;
+        let mut stmt = conn.prepare(&format!(
+            "SELECT i.id, i.category_id, COALESCE(t.title, i.title), i.part_number, i.count, i.sketch_path,
+                        i.color, snippet(items_fts, -1, '', '', '…', 18)
+                 FROM items_fts JOIN items i ON i.id = items_fts.item_id
+                 LEFT JOIN item_translations t ON t.item_id = i.id AND t.lang = {CURRENT_LANG}
+                 WHERE items_fts MATCH ?1
+                 ORDER BY bm25(items_fts, 0.0, 8.0, 6.0, 2.0, 3.0, 1.5)
+                 LIMIT ?2"
+        ))?;
         let rows = stmt.query_map(params![fts_query, SEARCH_LIMIT as i64], super::items::row_to_summary)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }

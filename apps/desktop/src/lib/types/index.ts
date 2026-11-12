@@ -10,6 +10,7 @@ export type { ChatRole } from "./ChatRole";
 export type { Crumb } from "./Crumb";
 export type { ExportFormat } from "./ExportFormat";
 export type { Item } from "./Item";
+export type { ItemText } from "./ItemText";
 export type { ItemDraft } from "./ItemDraft";
 export type { ItemSummary } from "./ItemSummary";
 export type { Job } from "./Job";

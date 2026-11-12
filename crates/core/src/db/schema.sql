@@ -23,10 +23,22 @@ CREATE TABLE IF NOT EXISTS items (
     count            INTEGER NOT NULL DEFAULT 1,
     sketch_path      TEXT,
     color            TEXT,
+    language         TEXT NOT NULL DEFAULT 'en',
     created_at       TEXT NOT NULL,
     updated_at       TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS items_category ON items(category_id);
+
+-- Cached translations of an item's text, one row per language; cleared when the item is edited.
+CREATE TABLE IF NOT EXISTS item_translations (
+    item_id     TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    lang        TEXT NOT NULL,
+    title       TEXT NOT NULL,
+    description TEXT NOT NULL,
+    used_for    TEXT,
+    created_at  TEXT NOT NULL,
+    PRIMARY KEY (item_id, lang)
+);
 
 CREATE TABLE IF NOT EXISTS notes (
     id         TEXT PRIMARY KEY,

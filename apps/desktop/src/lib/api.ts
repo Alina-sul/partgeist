@@ -72,6 +72,9 @@ export const importPhoto = (path: string) => invoke<string>("import_photo", { pa
 export const startAnalysis = (photoPath: string) => invoke<Job>("start_analysis", { photoPath });
 /** Ask Claude to (re)draw the item's SVG blueprint. */
 export const requestSketch = (itemId: string) => invoke<Job>("request_sketch", { itemId });
+/** Translate the item into the current UI language; null when there is nothing to do. */
+export const requestTranslation = (itemId: string) =>
+  invoke<Job | null>("request_translation", { itemId });
 export const resolveAnalysis = (jobId: string, decision: AnalysisDecision) =>
   invoke<Item | null>("resolve_analysis", { jobId, decision });
 export const categoryForPath = (path: string[]) => invoke<Category>("category_for_path", { path });

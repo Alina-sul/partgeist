@@ -12,7 +12,7 @@
   import Section from "$lib/components/Section.svelte";
   import { sections } from "$lib/stores/sections.svelte";
   import { buildStatusLabel } from "$lib/format";
-  import { t } from "$lib/i18n/index.svelte";
+  import { i18n, t } from "$lib/i18n/index.svelte";
 
   import { href, navigate, router } from "$lib/router.svelte";
   import { run } from "$lib/stores/toast.svelte";
@@ -48,6 +48,7 @@
 
   $effect(() => {
     void id;
+    void i18n.lang;
     void load();
   });
 
