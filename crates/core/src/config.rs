@@ -21,6 +21,8 @@ pub const ANALYZE_MAX_TURNS: u32 = 4;
 pub const CHAT_MAX_TURNS: u32 = 6;
 /// Blueprint drawing is a single text-only turn.
 pub const SKETCH_MAX_TURNS: u32 = 1;
+/// Structured text jobs (translate, rewrite): one turn is not always enough once the model thinks first.
+pub const TEXT_MAX_TURNS: u32 = 2;
 /// Largest SVG blueprint we accept from Claude; anything bigger is a runaway, not a drawing.
 pub const SKETCH_MAX_BYTES: usize = 64 * 1024;
 

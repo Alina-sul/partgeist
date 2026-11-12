@@ -109,12 +109,6 @@
     if (j) jobs.put(j);
   }
 
-  /** Manual safety net: refetch the item and ask again for a missing translation. */
-  function refresh() {
-    askedFor = "";
-    void load();
-  }
-
   function askAbout(term: string) {
     chatSeed = t("term.question", { term });
     chatOpen = true;
@@ -207,7 +201,6 @@
             <button class="link" onclick={simplify} disabled={rewrite.pending}
               >{t("item.simplify")}</button
             >
-            <button class="link" onclick={refresh}>{t("common.refresh")}</button>
             {#if confirmDelete}
               <Confirm
                 message={t("item.deleteQ")}
