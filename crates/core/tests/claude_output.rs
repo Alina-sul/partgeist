@@ -106,3 +106,15 @@ fn hebrew_mode_adds_one_rule_and_english_adds_nothing() {
     let he = language_rule(Language::He);
     assert!(he.contains("Hebrew") && he.contains("part numbers"), "{he}");
 }
+
+#[test]
+fn translation_output_keeps_used_for() {
+    // The CLI returns snake_case keys; the ingest must not parse them as camelCase.
+    let raw = r#"{"type":"result","is_error":false,"result":"{}","structured_output":{"title":"ט","description":"ד","used_for":"ש"}}"#;
+    let out = partgeist_core::claude::parse_cli_output(raw).unwrap();
+    #[derive(serde::Deserialize)]
+    struct Raw {
+        used_for: Option<String>,
+    }
+    assert_eq!(out.structured::<Raw>().unwrap().used_for.as_deref(), Some("ש"));
+}

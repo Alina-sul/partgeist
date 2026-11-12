@@ -17,6 +17,7 @@
   }
 
   $effect(() => {
+    void i18n.lang;
     ui.setCrumbs([{ id: "#/builds", name: t("builds.title") }]);
     void load();
   });

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "$lib/i18n/index.svelte";
+  import { i18n, t } from "$lib/i18n/index.svelte";
   import { href, router } from "$lib/router.svelte";
   import { theme } from "$lib/stores/theme.svelte";
   import CategoryTree from "./CategoryTree.svelte";
@@ -25,6 +25,14 @@
     <a class="nav" class:active={name === "settings"} href={href("/settings")}
       >{t("sidebar.settings")}</a
     >
+    <div class="nav lang" role="group" aria-label={t("sidebar.language")}>
+      <span>{t("sidebar.language")}</span>
+      <span class="switch mono">
+        <button class:on={i18n.lang === "en"} onclick={() => i18n.switchTo("en")}>EN</button>
+        <span class="bar">|</span>
+        <button class:on={i18n.lang === "he"} onclick={() => i18n.switchTo("he")}>עב</button>
+      </span>
+    </div>
     <button class="nav theme" onclick={() => theme.cycle()} title={t("sidebar.switchTheme")}>
       <span>{t("sidebar.theme")}</span>
       <span class="label">{t(`theme.${theme.mode}`)}</span>
@@ -97,6 +105,26 @@
   }
   .nav.active {
     border-inline-start-color: var(--accent);
+  }
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+  }
+  .switch button {
+    border: 0;
+    background: none;
+    padding: 0 2px;
+    font: inherit;
+    color: var(--ink-3);
+    cursor: pointer;
+  }
+  .switch button.on {
+    color: var(--accent);
+  }
+  .bar {
+    color: var(--line-soft);
   }
   .theme .label {
     font-size: 10px;

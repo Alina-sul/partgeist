@@ -4,7 +4,7 @@
 :root {
   /* One family everywhere: titles, body and labels all set in JetBrains Mono. */
   --font:
-    "JetBrains Mono", "Cousine", ui-monospace, "SF Mono", Menlo, monospace; /* Cousine = Hebrew glyphs */
+    "JetBrains Mono", "Miriam Libre", ui-monospace, "SF Mono", Menlo, monospace; /* Miriam Libre = Hebrew glyphs */
   --font-title: var(--font);
   --font-body: var(--font);
   --font-mono: var(--font);

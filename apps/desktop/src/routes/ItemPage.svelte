@@ -6,6 +6,7 @@
     deleteItem,
     getItem,
     requestSketch,
+    requestTranslation,
     updateItem,
     type BuildUsage,
   } from "$lib/api";
@@ -45,17 +46,68 @@
     const [t, u] = await Promise.all([run(categoryTrail(it.categoryId)), run(buildsUsingItem(id))]);
     if (t) {
       trail = t;
-      ui.setCrumbs([...t, { id: `#/i/${it.id}`, name: it.title }]);
+      ui.setCrumbs([...t, { id: `#/i/${it.id}`, name: it.display?.title ?? it.title }]);
     }
     if (u) usage = u;
   }
 
   $effect(() => {
     void id;
+    void i18n.lang;
     editing = false;
     chatOpen = false;
     seenSketch = undefined;
+    seenTranslation = undefined;
     void load();
+  });
+
+  // Shown text: the cached translation when the UI language differs from the source.
+  const shown = $derived(
+    item
+      ? {
+          title: item.display?.title ?? item.title,
+          description: item.display?.description ?? item.description,
+          usedFor: item.display ? item.display.usedFor : item.usedFor,
+        }
+      : null,
+  );
+
+  // Translation: asked once per (item, language); the job reloads the page when it lands.
+  let translateJobId = $state<string | null>(null);
+  let askedFor = $state("");
+  $effect(() => {
+    if (!item || item.language === i18n.lang || item.display) return;
+    const key = `${item.id}:${i18n.lang}`;
+    if (askedFor === key) return;
+    askedFor = key;
+    void translate();
+  });
+  async function translate() {
+    const j = await run(requestTranslation(id));
+    if (j) {
+      jobs.put(j);
+      translateJobId = j.id;
+    }
+  }
+  const translateJobs = $derived(jobs.all.filter((j) => j.kind === "translate" && j.itemId === id));
+  const translating = $derived(
+    translateJobs.some((j) => j.status === "queued" || j.status === "running"),
+  );
+  const translateError = $derived(
+    translating || !translateJobId
+      ? null
+      : (translateJobs.find((j) => j.id === translateJobId && j.status === "failed")?.error ??
+          null),
+  );
+  let seenTranslation = $state<string | null | undefined>(undefined);
+  $effect(() => {
+    const done = translateJobs.find((j) => j.status === "done");
+    const key = done ? `${done.id}:${done.updatedAt}` : null;
+    if (seenTranslation === undefined) seenTranslation = key;
+    else if (key !== seenTranslation) {
+      seenTranslation = key;
+      if (key) void load();
+    }
   });
 
   // Blueprint jobs for this item: show progress, reload once a drawing lands.
@@ -120,7 +172,7 @@
   }
 </script>
 
-{#if item}
+{#if item && shown}
   <div class="page item">
     <div class="cols">
       <div class="left">
@@ -151,8 +203,16 @@
                 >{t("tree.expandAll")}</button
               >
             </div>
-            <h1 dir="auto">{item.title}</h1>
+            <h1 dir="auto">{shown.title}</h1>
             {#if item.partNumber}<div class="mono pn">{item.partNumber}</div>{/if}
+            {#if translating}
+              <span class="label pulse">{t("item.translating")}</span>
+            {:else if translateError}
+              <span class="label err">
+                {t("item.translateFailed", { error: translateError })}
+                <button class="link" onclick={translate}>{t("item.translateRetry")}</button>
+              </span>
+            {/if}
           </header>
 
           <div class="countrow">
@@ -174,12 +234,12 @@
           </div>
 
           <Section page="item" id="what" title={t("field.whatItIs")}>
-            <p class="prose" dir="auto">{item.description}</p>
+            <p class="prose" dir="auto">{shown.description}</p>
           </Section>
 
-          {#if item.usedFor}
+          {#if shown.usedFor}
             <Section page="item" id="usedFor" title={t("field.usedFor")}>
-              <p class="prose" dir="auto">{item.usedFor}</p>
+              <p class="prose" dir="auto">{shown.usedFor}</p>
             </Section>
           {/if}
 
@@ -216,7 +276,7 @@
   {#if chatOpen}
     <ChatDrawer
       itemId={id}
-      title={item.title}
+      title={shown.title}
       onclose={() => (chatOpen = false)}
       onnoteadded={() => notesKey++}
     />
@@ -266,6 +326,9 @@
   }
   .pn {
     color: var(--ink-2);
+  }
+  .err {
+    color: var(--accent);
   }
   .countrow {
     display: flex;

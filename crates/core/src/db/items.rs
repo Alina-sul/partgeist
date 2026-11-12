@@ -1,14 +1,26 @@
 use rusqlite::{params, OptionalExtension, Row};
 
+use super::translations::CURRENT_LANG;
 use super::{new_id, now, Db};
 use crate::color::normalise_hex;
-use crate::models::{Item, ItemDraft, ItemSummary};
+use crate::models::{Item, ItemDraft, ItemSummary, ItemText, Language};
 use crate::{Error, Result};
 
 const ITEM_COLS: &str = "id, category_id, title, part_number, description, used_for,
-    deep_dive, count, sketch_path, color, created_at, updated_at";
+    deep_dive, count, sketch_path, color, created_at, updated_at, language";
+
+/// Item plus its translation into the current UI language, if one is cached.
+fn item_select() -> String {
+    let cols = ITEM_COLS.split(',').map(|c| format!("i.{}", c.trim())).collect::<Vec<_>>().join(", ");
+    format!(
+        "SELECT {cols}, t.title, t.description, t.used_for FROM items i
+         LEFT JOIN item_translations t ON t.item_id = i.id AND t.lang = {CURRENT_LANG}"
+    )
+}
 
 fn row_to_item(r: &Row) -> rusqlite::Result<Item> {
+    let language: String = r.get(12)?;
+    let translated_title: Option<String> = r.get(13)?;
     Ok(Item {
         id: r.get(0)?,
         category_id: r.get(1)?,
@@ -22,6 +34,11 @@ fn row_to_item(r: &Row) -> rusqlite::Result<Item> {
         color: r.get(9)?,
         created_at: r.get(10)?,
         updated_at: r.get(11)?,
+        language: Language::parse(&language),
+        display: match translated_title {
+            Some(title) => Some(ItemText { title, description: r.get(14)?, used_for: r.get(15)? }),
+            None => None,
+        },
     })
 }
 
@@ -30,8 +47,10 @@ fn clean_optional(s: Option<&str>) -> Option<&str> {
     s.map(str::trim).filter(|s| !s.is_empty())
 }
 
-const SUMMARY_COLS: &str = "id, category_id, title, part_number, count, sketch_path, color,
-    substr(description, 1, 140)";
+/// Summary rows show the translated title/excerpt when one is cached for the current language.
+const SUMMARY_SELECT: &str = "SELECT i.id, i.category_id, COALESCE(t.title, i.title), i.part_number, i.count,
+    i.sketch_path, i.color, substr(COALESCE(t.description, i.description), 1, 140)
+    FROM items i LEFT JOIN item_translations t ON t.item_id = i.id AND t.lang = ";
 
 pub(super) fn row_to_summary(r: &Row) -> rusqlite::Result<ItemSummary> {
     Ok(ItemSummary {
@@ -49,16 +68,18 @@ pub(super) fn row_to_summary(r: &Row) -> rusqlite::Result<ItemSummary> {
 impl Db {
     pub fn get_item(&self, id: &str) -> Result<Item> {
         self.conn()
-            .query_row(&format!("SELECT {ITEM_COLS} FROM items WHERE id = ?1"), [id], row_to_item)
+            .query_row(&format!("{} WHERE i.id = ?1", item_select()), [id], row_to_item)
             .optional()?
             .ok_or_else(|| Error::NotFound(format!("item {id}")))
     }
 
+    /// New items are written in the current UI language (Claude was told to write in it).
     pub fn insert_item(&self, draft: &ItemDraft) -> Result<Item> {
         let id = new_id();
         let ts = now();
+        let language = self.settings()?.language;
         self.conn().execute(
-            &format!("INSERT INTO items({ITEM_COLS}) VALUES (?1,?2,?3,?4,?5,?6,NULL,?7,NULL,?8,?9,?9)"),
+            &format!("INSERT INTO items({ITEM_COLS}) VALUES (?1,?2,?3,?4,?5,?6,NULL,?7,NULL,?8,?9,?9,?10)"),
             params![
                 id,
                 draft.category_id,
@@ -69,6 +90,7 @@ impl Db {
                 draft.count.max(0),
                 draft.color.as_deref().and_then(normalise_hex),
                 ts,
+                language.code(),
             ],
         )?;
         self.reindex_item(&id)?;
@@ -91,6 +113,7 @@ impl Db {
                 now(),
             ],
         )?;
+        self.clear_translations(id)?;
         self.reindex_item(id)?;
         self.get_item(id)
     }
@@ -135,7 +158,7 @@ impl Db {
         let placeholders = std::iter::repeat_n("?", category_ids.len()).collect::<Vec<_>>().join(",");
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
-            "SELECT {SUMMARY_COLS} FROM items WHERE category_id IN ({placeholders}) ORDER BY title"
+            "{SUMMARY_SELECT}{CURRENT_LANG} WHERE i.category_id IN ({placeholders}) ORDER BY 3"
         ))?;
         let rows = stmt.query_map(rusqlite::params_from_iter(category_ids), row_to_summary)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -145,7 +168,7 @@ impl Db {
     pub fn list_item_summaries(&self, limit: usize) -> Result<Vec<ItemSummary>> {
         let conn = self.conn();
         let mut stmt =
-            conn.prepare(&format!("SELECT {SUMMARY_COLS} FROM items ORDER BY updated_at DESC LIMIT ?1"))?;
+            conn.prepare(&format!("{SUMMARY_SELECT}{CURRENT_LANG} ORDER BY i.updated_at DESC LIMIT ?1"))?;
         let rows = stmt.query_map([limit as i64], row_to_summary)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }

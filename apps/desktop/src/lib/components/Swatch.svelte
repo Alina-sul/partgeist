@@ -12,9 +12,8 @@
     position: absolute;
     top: 8px;
     inset-inline-end: 8px;
-    width: 14px;
-    height: 14px;
+    width: 22px;
+    height: 22px;
     border: var(--border);
-    border-radius: var(--radius);
   }
 </style>

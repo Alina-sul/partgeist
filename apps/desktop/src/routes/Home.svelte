@@ -25,6 +25,7 @@
 
   $effect(() => {
     ui.setCrumbs(q ? [{ id: "#/", name: t("home.searchCrumb", { q }) }] : []);
+    void i18n.lang;
     loading = true;
     askJobId = null;
     const query = q;

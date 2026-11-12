@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::models::Language;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnalyzeInput {
     /// Staged, downscaled photo (see `images::stage_photo`).
@@ -26,6 +28,13 @@ pub struct DeepDiveInput {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SketchInput {
     pub item_id: String,
+    pub model: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TranslateInput {
+    pub item_id: String,
+    pub lang: Language,
     pub model: String,
 }
 

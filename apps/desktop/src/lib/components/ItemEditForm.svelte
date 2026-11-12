@@ -38,6 +38,11 @@
 </script>
 
 <form class="form" onsubmit={submit}>
+  {#if initial.display}
+    <p class="label hint">
+      {t("item.editingSource", { lang: t(initial.language === "he" ? "lang.he" : "lang.en") })}
+    </p>
+  {/if}
   <label class="field"
     ><span class="label">{t("field.title")}</span><input
       class="input"
@@ -88,6 +93,9 @@
 </form>
 
 <style>
+  .hint {
+    font-size: 10px;
+  }
   .form {
     display: flex;
     flex-direction: column;

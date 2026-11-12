@@ -31,6 +31,11 @@ pub fn request_sketch(core: State<Core>, item_id: String) -> Result<Job, String>
 }
 
 #[tauri::command]
+pub fn request_translation(core: State<Core>, item_id: String) -> Result<Option<Job>, String> {
+    core.request_translation(&item_id).map_err(err)
+}
+
+#[tauri::command]
 pub fn ask_catalogue(core: State<Core>, question: String) -> Result<Job, String> {
     core.ask_catalogue(&question).map_err(err)
 }

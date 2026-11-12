@@ -2,13 +2,13 @@
 
 use serde::Deserialize;
 
-use super::inputs::{AskInput, ChatInput};
+use super::inputs::{AskInput, ChatInput, TranslateInput};
 use crate::claude::CliOutput;
 use crate::config::{DEDUP_CATALOG_CAP, DEDUP_TITLE_SIMILARITY};
 use crate::db::jobs::JobRow;
 use crate::db::Db;
 use crate::images;
-use crate::models::{AnalysisProposal, ChatRole, ItemSummary, JobKind, JobOutput};
+use crate::models::{AnalysisProposal, ChatRole, ItemSummary, ItemText, JobKind, JobOutput};
 use crate::paths::Paths;
 use crate::{Error, Result};
 
@@ -37,6 +37,7 @@ pub(super) fn finish(db: &Db, paths: &Paths, row: &JobRow, out: &CliOutput) -> R
         JobKind::DeepDive => deep_dive(db, row, out)?,
         JobKind::Ask => ask(db, row, out)?,
         JobKind::Sketch => sketch(db, paths, row, out)?,
+        JobKind::Translate => translate(db, row, out)?,
     };
     db.mark_job_done(
         &row.job.id,
@@ -130,4 +131,28 @@ fn sketch(db: &Db, paths: &Paths, row: &JobRow, out: &CliOutput) -> Result<JobOu
     let path = images::write_sketch(paths, &item_id, &svg)?;
     db.set_sketch_path(&item_id, &path.to_string_lossy())?;
     Ok(JobOutput::Sketch { item_id })
+}
+
+/// Exactly the shape enforced by `claude::translate_schema()` (snake_case, unlike `ItemText`).
+#[derive(Debug, Deserialize)]
+struct RawTranslation {
+    title: String,
+    description: String,
+    #[serde(default)]
+    used_for: Option<String>,
+}
+
+fn translate(db: &Db, row: &JobRow, out: &CliOutput) -> Result<JobOutput> {
+    let input: TranslateInput = serde_json::from_value(row.input.clone())?;
+    let raw: RawTranslation = out.structured()?;
+    if raw.title.trim().is_empty() || raw.description.trim().is_empty() {
+        return Err(Error::Claude("empty translation".into()));
+    }
+    let text = ItemText {
+        title: raw.title,
+        description: raw.description,
+        used_for: raw.used_for.filter(|u| !u.trim().is_empty() && u.trim() != "-"),
+    };
+    db.set_translation(&input.item_id, input.lang, &text)?;
+    Ok(JobOutput::Translate { item_id: input.item_id, lang: input.lang })
 }

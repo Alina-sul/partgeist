@@ -41,11 +41,8 @@
   async function switchLanguage(e: Event) {
     if (!settings) return;
     const lang = (e.currentTarget as HTMLSelectElement).value as Language;
-    const s = await run(saveSettings({ ...settings, language: lang }));
-    if (s) {
-      settings = s;
-      i18n.set(s.language);
-    }
+    await i18n.switchTo(lang);
+    settings = { ...settings, language: lang };
   }
 
   async function save(e: Event) {

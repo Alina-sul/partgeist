@@ -38,8 +38,22 @@ pub struct Item {
     pub sketch_path: Option<String>,
     /// `#rrggbb` when the part has a colour that identifies it at a glance (LED, sleeve, wire).
     pub color: Option<String>,
+    /// Language the title/description/used_for were written in.
+    pub language: Language,
+    /// The same text in the current UI language, when it differs and a translation is cached.
+    pub display: Option<ItemText>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+/// Translatable text of an item.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ItemText {
+    pub title: String,
+    pub description: String,
+    pub used_for: Option<String>,
 }
 
 /// Lightweight row for grids and search results.
@@ -140,6 +154,8 @@ pub enum JobKind {
     Ask,
     /// Draw the SVG blueprint for an item.
     Sketch,
+    /// Translate an item's text into the other language.
+    Translate,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -188,6 +204,10 @@ pub enum JobOutput {
     },
     Sketch {
         item_id: String,
+    },
+    Translate {
+        item_id: String,
+        lang: Language,
     },
     /// Answer to a free-form question over the whole catalogue.
     Ask {
@@ -305,6 +325,28 @@ pub enum Language {
     #[default]
     En,
     He,
+}
+
+impl Language {
+    pub fn code(self) -> &'static str {
+        match self {
+            Language::En => "en",
+            Language::He => "he",
+        }
+    }
+    pub fn parse(code: &str) -> Language {
+        if code == "he" {
+            Language::He
+        } else {
+            Language::En
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Language::En => "English",
+            Language::He => "Hebrew",
+        }
+    }
 }
 
 /// Breadcrumb trail for an item or category page.

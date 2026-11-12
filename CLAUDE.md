@@ -27,6 +27,7 @@ cd apps/desktop && pnpm tauri dev                             # run the app
 cd apps/desktop && pnpm tauri build                           # .app + .dmg in src-tauri/target/release/bundle
 cargo run -q -p partgeist -- --data-dir /tmp/pg analyze photo.jpg --save   # identify (+ save + blueprint), no GUI
 cargo run -q -p partgeist -- --data-dir /tmp/pg sketch <item-id>            # redraw an item's blueprint
+cargo run -q -p partgeist -- --data-dir /tmp/pg translate <item-id>         # translate into the settings language
 cargo run -q -p partgeist -- --data-dir /tmp/pg chat <item-id> "question"   # streamed chat
 cargo run -q -p partgeist -- --data-dir /tmp/pg ask "what can blink an LED"  # ask the catalogue
 ```

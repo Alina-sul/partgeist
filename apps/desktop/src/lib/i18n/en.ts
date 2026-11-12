@@ -19,6 +19,7 @@ export const en = {
   "sidebar.settings": "Settings",
   "sidebar.theme": "Theme",
   "sidebar.switchTheme": "Switch theme",
+  "sidebar.language": "Language",
   "theme.system": "system",
   "theme.light": "light",
   "theme.dark": "dark",
@@ -112,6 +113,13 @@ export const en = {
   "item.notUsed": "Not used in any build yet.",
   "item.fewer": "one fewer",
   "item.more": "one more",
+  "item.translating": "translating…",
+  "item.translateFailed": "translation failed: {error}",
+  "item.translateRetry": "retry",
+  "item.editingSource":
+    "Editing the original ({lang}) text; the translation is regenerated after saving.",
+  "lang.en": "English",
+  "lang.he": "Hebrew",
 
   "image.drawing": "drawing blueprint…",
   "image.none": "no blueprint yet",

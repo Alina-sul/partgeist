@@ -14,6 +14,32 @@ pub fn language_rule(lang: Language) -> &'static str {
     }
 }
 
+pub const TRANSLATE_SYSTEM_PROMPT: &str = "You translate short parts-catalogue entries for a beginner. Keep part numbers, pin names, units, values and brand names exactly as written. Natural, plain wording. Respond with the JSON object only.";
+
+/// JSON Schema for a translated item card.
+pub fn translate_schema() -> serde_json::Value {
+    serde_json::json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "description", "used_for"],
+        "properties": {
+            "title": {"type": "string", "description": "Translation of Title"},
+            "description": {"type": "string", "description": "Translation of Description"},
+            "used_for": {"type": ["string", "null"], "description": "Translation of Used for; null only when the source is '-'"}
+        }
+    })
+}
+
+pub fn translate_prompt(item: &Item, to: Language) -> String {
+    format!(
+        "Translate into {}.\nTitle: {}\nDescription: {}\nUsed for: {}",
+        to.name(),
+        item.title,
+        item.description,
+        item.used_for.as_deref().unwrap_or("-")
+    )
+}
+
 pub const DEEP_DIVE_SYSTEM_PROMPT: &str = "You write clear, concrete explanations of electronic and technical parts for a curious beginner. Plain language, short paragraphs, markdown headings and lists only.";
 
 /// JSON Schema enforced by `--json-schema`.

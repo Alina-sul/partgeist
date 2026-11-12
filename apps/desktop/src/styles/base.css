@@ -35,6 +35,15 @@ h3 {
   line-height: 1.15;
   margin: 0;
 }
+/* Miriam Libre (Hebrew) ships 400/700 only, and mono-style tracking reads wrong in Hebrew. */
+:root[dir="rtl"] h1,
+:root[dir="rtl"] h2,
+:root[dir="rtl"] h3,
+:root[dir="rtl"] .title {
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.25;
+}
 h1 {
   font-size: var(--size-5);
 }

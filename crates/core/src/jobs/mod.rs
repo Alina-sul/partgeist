@@ -25,7 +25,7 @@ use crate::models::{Job, JobDelta, JobKind, JobStatus, Language};
 use crate::paths::Paths;
 use crate::{Error, Result};
 
-pub use inputs::{AnalyzeInput, AskInput, ChatInput, DeepDiveInput, SketchInput};
+pub use inputs::{AnalyzeInput, AskInput, ChatInput, DeepDiveInput, SketchInput, TranslateInput};
 
 /// Called with the job after every status change (used by the UI layer to emit events).
 pub type JobListener = Arc<dyn Fn(&Job) + Send + Sync>;
@@ -179,6 +179,7 @@ impl Worker {
             JobKind::DeepDive => self.deep_dive_call(serde_json::from_value(input.clone())?, lang),
             JobKind::Ask => self.ask_call(serde_json::from_value(input.clone())?, lang),
             JobKind::Sketch => self.sketch_call(serde_json::from_value(input.clone())?),
+            JobKind::Translate => self.translate_call(serde_json::from_value(input.clone())?),
         }
     }
 
@@ -252,6 +253,18 @@ impl Worker {
             input.model,
             SKETCH_MAX_TURNS,
         ))
+    }
+
+    fn translate_call(&self, input: TranslateInput) -> Result<ClaudeCall> {
+        let item = self.db.get_item(&input.item_id)?;
+        let mut call = Self::one_shot(
+            claude::translate_prompt(&item, input.lang),
+            claude::TRANSLATE_SYSTEM_PROMPT.into(),
+            input.model,
+            1,
+        );
+        call.json_schema = Some(claude::translate_schema());
+        Ok(call)
     }
 
     fn ask_call(&self, input: AskInput, lang: Language) -> Result<ClaudeCall> {

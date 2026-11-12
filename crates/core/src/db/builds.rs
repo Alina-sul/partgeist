@@ -1,6 +1,7 @@
 use rusqlite::{params, OptionalExtension, Row};
 
 use super::items::row_to_summary;
+use super::translations::CURRENT_LANG;
 use super::{new_id, now, Db};
 use crate::models::{Build, BuildItem, BuildStatus};
 use crate::{Error, Result};
@@ -101,12 +102,13 @@ impl Db {
 
     pub fn list_build_items(&self, build_id: &str) -> Result<Vec<BuildItem>> {
         let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT i.id, i.category_id, i.title, i.part_number, i.count, i.sketch_path, i.color,
-                    substr(i.description, 1, 140), bi.quantity
-             FROM build_items bi JOIN items i ON i.id = bi.item_id
-             WHERE bi.build_id = ?1 ORDER BY i.title",
-        )?;
+        let mut stmt = conn.prepare(&format!(
+            "SELECT i.id, i.category_id, COALESCE(t.title, i.title), i.part_number, i.count, i.sketch_path,
+                        i.color, substr(COALESCE(t.description, i.description), 1, 140), bi.quantity
+                 FROM build_items bi JOIN items i ON i.id = bi.item_id
+                 LEFT JOIN item_translations t ON t.item_id = i.id AND t.lang = {CURRENT_LANG}
+                 WHERE bi.build_id = ?1 ORDER BY 3"
+        ))?;
         let rows = stmt.query_map([build_id], |r| {
             Ok(BuildItem { build_id: build_id.to_string(), item: row_to_summary(r)?, quantity: r.get(8)? })
         })?;

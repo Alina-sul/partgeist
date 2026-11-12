@@ -1,4 +1,5 @@
-import { getSettings } from "$lib/api";
+import { getSettings, saveSettings } from "$lib/api";
+import { categories } from "$lib/stores/categories.svelte";
 import { run } from "$lib/stores/toast.svelte";
 import type { Language } from "$lib/types";
 import { en, type Key } from "./en";
@@ -25,6 +26,16 @@ class I18nStore {
     this.lang = lang;
     document.documentElement.lang = lang;
     document.documentElement.dir = this.dir;
+  }
+
+  /** Persists the choice, applies it, and refreshes language-dependent data. */
+  async switchTo(lang: Language): Promise<void> {
+    const s = await run(getSettings());
+    if (!s) return;
+    const saved = await run(saveSettings({ ...s, language: lang }));
+    if (!saved) return;
+    this.set(saved.language);
+    await categories.refresh();
   }
 
   t(key: Key, params?: Record<string, string | number>): string {

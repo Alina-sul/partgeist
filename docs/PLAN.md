@@ -73,7 +73,7 @@ and ingests finished outputs. So the app can be updated while analyses run.
 ## Data model
 
 categories (tree, grown from proposals, not seeded) · items (title, part_number, description, used_for, deep_dive, count,
-category, sketch_path, color) · notes (user | chat) · chat_sessions (item ↔ claude
+category, sketch_path, color, language) · item_translations (item × lang, cleared on edit) · notes (user | chat) · chat_sessions (item ↔ claude
 session id) · chat_messages · builds · build_items · jobs · settings · items_fts (FTS5).
 
 ## Design language
