@@ -16,7 +16,8 @@ installed and logged in (`claude` on your PATH).
 cd apps/desktop
 pnpm install
 pnpm tauri dev          # development
-pnpm tauri build        # Partgeist.app + .dmg under src-tauri/target/release/bundle
+pnpm tauri build        # Partgeist.app under target/release/bundle/macos
+pnpm tauri build --bundles dmg   # also a .dmg (needs Terminal → Finder automation permission)
 ```
 
 No GUI needed to try the identification pipeline:

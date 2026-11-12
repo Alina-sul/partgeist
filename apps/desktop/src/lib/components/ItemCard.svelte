@@ -1,0 +1,91 @@
+<script lang="ts">
+  import { href } from "$lib/router.svelte";
+  import { paths } from "$lib/stores/paths.svelte";
+  import type { ItemSummary } from "$lib/types";
+
+  let { item }: { item: ItemSummary } = $props();
+  const sketch = $derived(paths.imageUrl(item.primaryImageId, "sketch.png"));
+</script>
+
+<a class="card item-card" href={href(`/i/${item.id}`)}>
+  <div class="art">
+    {#if sketch}
+      <img class="sketch" src={sketch} alt="" loading="lazy" />
+    {:else}
+      <span class="label">no image</span>
+    {/if}
+  </div>
+  <div class="body">
+    <div class="row">
+      <h3 class="title">{item.title}</h3>
+      <span class="mono count">{`×${item.count}`}</span>
+    </div>
+    {#if item.partNumber}
+      <div class="mono pn">{item.partNumber}</div>
+    {/if}
+    {#if item.excerpt}
+      <p class="excerpt">{item.excerpt}</p>
+    {/if}
+  </div>
+</a>
+
+<style>
+  .item-card {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    overflow: hidden;
+    transition: border-color var(--dur);
+  }
+  .item-card:hover .title {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .art {
+    aspect-ratio: 4 / 3;
+    background: #fff;
+    border-bottom: var(--border);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  :global(:root[data-theme="dark"]) .art {
+    background: #0e0e0e;
+  }
+  .art img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .body {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .title {
+    font-size: 20px;
+  }
+  .count {
+    color: var(--ink-2);
+    flex-shrink: 0;
+  }
+  .pn {
+    color: var(--ink-3);
+    font-size: var(--size-0);
+  }
+  .excerpt {
+    color: var(--ink-2);
+    font-size: var(--size-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 2px;
+  }
+</style>

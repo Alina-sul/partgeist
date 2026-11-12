@@ -1,0 +1,34 @@
+{
+  "name": "partgeist-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "format": "prettier --write \"src/**/*.{ts,svelte,css,html}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,svelte,css,html}\"",
+    "gen:types": "TS_RS_EXPORT_DIR=../../apps/desktop/src/lib/types cargo test -q -p partgeist-core --lib export_bindings && prettier --write \"src/lib/types/*.ts\"",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.12.4",
+    "@tauri-apps/plugin-dialog": "^2.8.4",
+    "@tauri-apps/plugin-opener": "^2.5.3",
+    "marked": "^17.0.4"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@tauri-apps/cli": "^2.12.4",
+    "@tsconfig/svelte": "^5.0.4",
+    "prettier": "^3.6.2",
+    "prettier-plugin-svelte": "^3.4.0",
+    "svelte": "^5.57.3",
+    "svelte-check": "^4.7.8",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.8"
+  },
+  "packageManager": "pnpm@11.6.0"
+}

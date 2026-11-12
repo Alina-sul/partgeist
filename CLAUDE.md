@@ -1,0 +1,46 @@
+# Partgeist
+
+macOS catalogue for electronic, music and other technical parts. Photo → Claude identifies
+and files it → plain-language card, counts, builds, notes, per-item chat. Rust core, Tauri v2
+shell, Svelte 5 UI. Claude is reached through the **Claude Code CLI** (`claude -p`), not the
+API. Plan and decisions: `docs/PLAN.md`, `docs/DECISIONS.md`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `crates/core` | `partgeist-core`: SQLite (rusqlite + FTS5), image variants + Canny sketch, Claude runner, durable job worker, `Partgeist` service façade. No UI deps. |
+| `crates/cli` | `partgeist` dev CLI: `sketch`, `analyze`, `search`, `categories`, `usage`. Fastest way to test without the GUI. |
+| `apps/desktop/src-tauri` | Tauri shell. `commands/*.rs` are thin 1:1 wrappers over `Partgeist`; `lib.rs` wires state + emits `job-updated`. |
+| `apps/desktop/src` | Svelte 5 UI. `lib/api.ts` = typed IPC wrappers; `lib/types/` = **generated** from Rust (`pnpm gen:types`), never hand-edit. `styles/tokens.css` = all visual constants. |
+| `crates/core/tests` | Integration tests (catalogue, Claude output parsing). |
+
+## Commands (quiet variants)
+
+```sh
+cargo clippy --workspace --all-targets -- -D warnings 2>&1 | grep -E '^(error|warning)' -A6
+cargo test --workspace 2>&1 | grep -E '^(test result|.*FAILED|error)'
+cargo fmt --all -- --check
+cd apps/desktop && pnpm -s check && pnpm -s format:check     # svelte-check + prettier
+cd apps/desktop && pnpm -s gen:types                          # after changing crates/core/src/models.rs
+cd apps/desktop && pnpm tauri dev                             # run the app
+cd apps/desktop && pnpm tauri build                           # .app + .dmg in src-tauri/target/release/bundle
+cargo run -q -p partgeist -- --data-dir /tmp/pg analyze photo.jpg   # end-to-end identification, no GUI
+```
+
+## Rules specific to this repo
+
+- **Token efficiency is a feature.** Every Claude call goes through `crates/core/src/claude/`.
+  Prompts live only in `prompts.rs`; keep them short. New calls must: use `--tools ""` unless a
+  tool is truly needed, pass `--strict-mcp-config`, set `--max-turns`, and never run
+  speculatively (only on explicit user action). Cache anything reusable in the DB.
+- **Models type contract.** `crates/core/src/models.rs` → `pnpm gen:types` → UI. Change the
+  Rust struct, regenerate, then fix the UI. Commands return `Result<T, String>`.
+- **Jobs are durable.** Never do Claude work inline in a command; insert a job and let the
+  worker (`jobs/mod.rs`) run it. Job outputs are ingested in `jobs/ingest.rs`.
+- **Constants** go in `crates/core/src/config.rs`; CSS constants in `styles/tokens.css`.
+- **No secrets.** There is no API key; the CLI uses the user's Claude Code login. Nothing to
+  put in `.env`.
+- Data dir: `~/Library/Application Support/com.partgeist.desktop/`. Delete it to reset.
+- Dev note: `claude` refuses to start inside another Claude Code session; the runner strips
+  `CLAUDECODE` from the env so `partgeist analyze` works from a Claude Code terminal too.

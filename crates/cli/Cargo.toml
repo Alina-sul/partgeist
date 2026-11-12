@@ -1,0 +1,17 @@
+[package]
+name = "partgeist"
+description = "Dev CLI for Partgeist: sketch, analyze and search without the GUI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "partgeist"
+path = "src/main.rs"
+
+[dependencies]
+partgeist-core.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+tracing-subscriber.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }

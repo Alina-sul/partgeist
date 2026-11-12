@@ -1,0 +1,66 @@
+/* Partgeist design tokens — paper & ink. Everything visual derives from these. */
+@import "../assets/fonts/fonts.css";
+
+:root {
+  --font-title: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-body: "Inter", -apple-system, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --paper: #fafaf7;
+  --paper-2: #f1f0ea; /* sunken surfaces: sidebar, inputs */
+  --ink: #141414;
+  --ink-2: #4c4c48; /* secondary text */
+  --ink-3: #8b8b85; /* hints, labels */
+  --line: #141414; /* 1px borders */
+  --line-soft: #d9d8d0;
+  --accent: #b5452b; /* oxide; one accent, used sparingly */
+  --accent-ink: #ffffff;
+  --ok: #3d6b4a;
+  --warn: #a4651e;
+
+  --radius: 2px;
+  --border: 1px solid var(--line);
+  --border-soft: 1px solid var(--line-soft);
+
+  --size-0: 12px;
+  --size-1: 13.5px;
+  --size-2: 15px;
+  --size-3: 20px;
+  --size-4: 28px;
+  --size-5: 40px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --sidebar-w: 248px;
+  --content-max: 1120px;
+  --dur: 140ms;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --paper: #141414;
+  --paper-2: #1c1c1b;
+  --ink: #ecebe4;
+  --ink-2: #b9b8b0;
+  --ink-3: #7d7d77;
+  --line: #ecebe4;
+  --line-soft: #333331;
+  --accent: #d9634a;
+  --accent-ink: #141414;
+  --ok: #7fb58f;
+  --warn: #d49a4a;
+  color-scheme: dark;
+}
+
+/* Blueprint images: black ink on white paper in light mode; inverted in dark mode so the
+   sketch reads as chalk on slate. Photos are never inverted. */
+:root[data-theme="dark"] img.sketch {
+  filter: invert(1) brightness(0.92);
+}
