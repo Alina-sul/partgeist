@@ -54,8 +54,8 @@
   --ink-3: #7d7d77;
   --line: #ecebe4;
   --line-soft: #333331;
-  --accent: #a78bfa;
-  --accent-ink: #141414;
+  --accent: #8b5cf6; /* same violet, one step brighter to hold on ink */
+  --accent-ink: #ffffff;
   --ok: #7fb58f;
   --warn: #d49a4a;
   color-scheme: dark;
