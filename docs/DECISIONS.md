@@ -2,6 +2,12 @@
 
 Short log of choices that are not obvious from the code. Newest first.
 
+## 2026-11-13 — Chat waits for the whole answer, then reveals it word by word
+Live markdown streaming re-laid out the drawer on every delta and looked jumpy. The drawer now
+shows typing dots until the job lands and animates the finished message in word-sized steps
+(12–45 ms each, about 2.5 s for a long answer). The backend still streams; only the UI ignores
+the deltas, so the stream store can go if nothing else uses it.
+
 ## 2026-11-13 — Local duplicate match requires the same numbers
 Title similarity alone matched "1 µF 100 V" to the 47 µF 63 V capacitor (same words, other
 values), so every correction brought back the same "you already have this" card while
