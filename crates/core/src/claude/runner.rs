@@ -9,7 +9,6 @@ use crate::{Error, Result};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tools {
     None,
-    ReadOnly,
     Web,
 }
 
@@ -29,28 +28,42 @@ pub struct ClaudeCall {
     pub resume_session: Option<String>,
     /// Keep the session on disk so it can be resumed later (chat). Analyses do not need it.
     pub persist_session: bool,
-    /// Extra directory the Read tool may access (the image dir).
-    pub add_dir: Option<PathBuf>,
+    /// Photo sent as an image content block (no Read tool round-trip).
+    pub image: Option<PathBuf>,
+    /// Emit `stream-json` so partial text can be shown while Claude writes.
+    pub stream: bool,
 }
 
 impl ClaudeCall {
+    fn uses_stream_json(&self) -> bool {
+        self.stream || self.image.is_some()
+    }
+
     fn args(&self) -> Vec<String> {
         let mut a: Vec<String> = vec![
             "-p".into(),
-            "--output-format".into(),
-            "json".into(),
             "--max-turns".into(),
             self.max_turns.to_string(),
             "--max-budget-usd".into(),
             JOB_MAX_BUDGET_USD.into(),
             // No MCP servers: their tool schemas would be paid for on every call.
             "--strict-mcp-config".into(),
+            "--system-prompt".into(),
+            self.system_prompt.clone(),
         ];
+        if self.uses_stream_json() {
+            a.extend(["--output-format".into(), "stream-json".into(), "--verbose".into()]);
+            if self.stream {
+                a.push("--include-partial-messages".into());
+            }
+        } else {
+            a.extend(["--output-format".into(), "json".into()]);
+        }
+        if self.image.is_some() {
+            a.extend(["--input-format".into(), "stream-json".into()]);
+        }
         match self.tools {
             Tools::None => a.extend(["--tools".into(), "".into()]),
-            Tools::ReadOnly => {
-                a.extend(["--tools".into(), "Read".into(), "--allowedTools".into(), "Read".into()])
-            }
             Tools::Web => a.extend([
                 "--tools".into(),
                 "WebSearch,WebFetch".into(),
@@ -61,7 +74,6 @@ impl ClaudeCall {
         if !self.model.is_empty() {
             a.extend(["--model".into(), self.model.clone()]);
         }
-        a.extend(["--system-prompt".into(), self.system_prompt.clone()]);
         if let Some(schema) = &self.json_schema {
             a.extend(["--json-schema".into(), schema.to_string()]);
         }
@@ -71,11 +83,47 @@ impl ClaudeCall {
         if !self.persist_session {
             a.push("--no-session-persistence".into());
         }
-        if let Some(dir) = &self.add_dir {
-            a.extend(["--add-dir".into(), dir.to_string_lossy().into_owned()]);
-        }
         a
     }
+
+    /// What goes on stdin: the bare prompt, or one stream-json user message carrying the image.
+    fn stdin_payload(&self) -> Result<String> {
+        let Some(image) = &self.image else {
+            return Ok(self.prompt.clone());
+        };
+        let bytes = std::fs::read(image)?;
+        let media_type =
+            match image.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
+                Some("png") => "image/png",
+                Some("webp") => "image/webp",
+                _ => "image/jpeg",
+            };
+        let message = serde_json::json!({
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": base64(&bytes)}},
+                    {"type": "text", "text": self.prompt}
+                ]
+            }
+        });
+        Ok(format!("{message}\n"))
+    }
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        out.push(TABLE[(n >> 18) as usize & 63] as char);
+        out.push(TABLE[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { TABLE[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[n as usize & 63] as char } else { '=' });
+    }
+    out
 }
 
 /// Finds the `claude` binary: explicit setting, then PATH, then the usual install spots.
@@ -118,9 +166,10 @@ pub fn resolve_claude_bin(configured: &str) -> Result<PathBuf> {
 /// (`--add-dir`, `--tools`) and would swallow a trailing positional, and argv has a length cap.
 pub fn spawn_detached(bin: &Path, call: &ClaudeCall, job_dir: &Path) -> Result<Child> {
     std::fs::create_dir_all(job_dir)?;
-    let prompt_path = job_dir.join("prompt.txt");
-    std::fs::write(&prompt_path, &call.prompt)?;
-    let stdin = std::fs::File::open(&prompt_path)?;
+    std::fs::write(job_dir.join("prompt.txt"), &call.prompt)?;
+    let stdin_path = job_dir.join("stdin.txt");
+    std::fs::write(&stdin_path, call.stdin_payload()?)?;
+    let stdin = std::fs::File::open(&stdin_path)?;
     let stdout = std::fs::File::create(job_dir.join("stdout.json"))?;
     let stderr = std::fs::File::create(job_dir.join("stderr.txt"))?;
 

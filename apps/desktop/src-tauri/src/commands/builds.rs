@@ -1,4 +1,4 @@
-use partgeist_core::models::{Build, BuildItem};
+use partgeist_core::models::{Build, BuildItem, BuildStatus};
 use tauri::State;
 
 use crate::state::{err, Core};
@@ -31,6 +31,11 @@ pub fn update_build(
 #[tauri::command]
 pub fn delete_build(core: State<Core>, id: String) -> Result<(), String> {
     core.delete_build(&id).map_err(err)
+}
+
+#[tauri::command]
+pub fn set_build_status(core: State<Core>, id: String, status: BuildStatus) -> Result<Build, String> {
+    core.set_build_status(&id, status).map_err(err)
 }
 
 #[tauri::command]

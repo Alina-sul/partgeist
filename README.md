@@ -28,8 +28,10 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg analyze path/to/photo.jpg
 
 ## How it saves tokens
 
-- One structured call per photo (`--json-schema`), photo downscaled to 1024 px first.
-- No tool schemas or MCP servers in the prompt (`--tools ""`, `--strict-mcp-config`).
+- One structured call per photo (`--json-schema`), photo downscaled to 1024 px and sent inline
+  as an image block: about 4.8k input tokens, ≈ $0.02 on Sonnet.
+- No tool schemas, MCP servers or Claude Code's default agent prompt in the call
+  (`--tools ""`, `--strict-mcp-config`, `--system-prompt`).
 - Explanations and chats happen only when you click; long explanations are cached forever.
 - The "blueprint" image is drawn locally with edge detection, not by a model.
 - Every call's cost is recorded; Settings shows the running total.
@@ -38,5 +40,12 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg analyze path/to/photo.jpg
 
 Claude runs as detached subprocesses with their output on disk. Quit, rebuild, relaunch: the
 worker re-attaches to live processes and ingests anything that finished while the app was away.
+
+## Releases
+
+Push a tag like `v0.1.0` and the Release workflow builds `Partgeist.app` and attaches a zip to a
+GitHub release. The bundle is unsigned: macOS will ask you to right-click → Open the first time.
+Signing and the auto-updater need an Apple Developer certificate (`APPLE_CERTIFICATE`,
+`APPLE_SIGNING_IDENTITY` secrets + `tauri-plugin-updater`), not set up yet.
 
 See `docs/PLAN.md` for scope and architecture and `CLAUDE.md` for contributor rules.

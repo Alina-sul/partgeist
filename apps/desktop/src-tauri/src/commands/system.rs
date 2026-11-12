@@ -1,4 +1,4 @@
-use partgeist_core::models::{Job, Settings, UsageTotals};
+use partgeist_core::models::{ExportFormat, Job, Settings, UsageTotals};
 use tauri::State;
 
 use crate::state::{err, Core};
@@ -31,6 +31,11 @@ pub fn get_settings(core: State<Core>) -> Result<Settings, String> {
 #[tauri::command]
 pub fn save_settings(core: State<Core>, settings: Settings) -> Result<Settings, String> {
     core.save_settings(&settings).map_err(err)
+}
+
+#[tauri::command]
+pub fn export_catalogue(core: State<Core>, format: ExportFormat, path: String) -> Result<(), String> {
+    core.export_catalogue(format, &std::path::PathBuf::from(path)).map_err(err)
 }
 
 #[tauri::command]

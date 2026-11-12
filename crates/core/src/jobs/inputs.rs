@@ -21,3 +21,9 @@ pub struct DeepDiveInput {
     pub item_id: String,
     pub model: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AskInput {
+    pub question: String,
+    pub model: String,
+}

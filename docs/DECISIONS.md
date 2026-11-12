@@ -2,6 +2,28 @@
 
 Short log of choices that are not obvious from the code. Newest first.
 
+## 2026-11-12 — Photo as an image content block, not via the Read tool
+`--input-format stream-json` lets the prompt carry the JPEG inline, so identification runs
+with `--tools ""` in one turn. Measured 11.0k → 4.8k input tokens. Side effect: output is
+`stream-json`, so the parser finds the final `result` line.
+
+## 2026-11-12 — Sonnet is the default model
+Alina: token efficiency is critical. Sonnet identified the NE555 as well as Fable did at ~6× less
+cost. Opus/Fable remain one click away in Settings.
+
+## 2026-11-12 — Built builds take parts out of stock
+A build is `planned` (just a list) or `built`. Flipping to built subtracts each part's quantity
+from stock (clamped at zero); flipping back returns it; a built build's parts are frozen. One
+transaction, idempotent.
+
+## 2026-11-12 — Streaming via the job log, not a socket
+Chat jobs run with `--include-partial-messages`; the worker re-reads `stdout.json` each poll and
+emits the text so far as a `job-delta` event. No extra process plumbing and it survives restarts.
+
+## 2026-11-12 — Schema migrations are a list of ALTERs
+`schema.sql` describes fresh databases; `MIGRATIONS` in `db/mod.rs` upgrades older ones by
+version. Keep both in sync when adding a column.
+
 ## 2026-11-12 — `used_for` is optional
 Alina: self-explanatory items (a screwdriver) do not need a "used for" paragraph, but every
 electronic part does because she is learning. The identification prompt tells Claude the rule;

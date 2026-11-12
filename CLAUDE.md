@@ -25,7 +25,9 @@ cd apps/desktop && pnpm -s check && pnpm -s format:check     # svelte-check + pr
 cd apps/desktop && pnpm -s gen:types                          # after changing crates/core/src/models.rs
 cd apps/desktop && pnpm tauri dev                             # run the app
 cd apps/desktop && pnpm tauri build                           # .app + .dmg in src-tauri/target/release/bundle
-cargo run -q -p partgeist -- --data-dir /tmp/pg analyze photo.jpg   # end-to-end identification, no GUI
+cargo run -q -p partgeist -- --data-dir /tmp/pg analyze photo.jpg --save   # identify (+ save), no GUI
+cargo run -q -p partgeist -- --data-dir /tmp/pg chat <item-id> "question"   # streamed chat
+cargo run -q -p partgeist -- --data-dir /tmp/pg ask "what can blink an LED"  # ask the catalogue
 ```
 
 ## Rules specific to this repo
@@ -39,6 +41,8 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg analyze photo.jpg   # end-to-end
 - **Jobs are durable.** Never do Claude work inline in a command; insert a job and let the
   worker (`jobs/mod.rs`) run it. Job outputs are ingested in `jobs/ingest.rs`.
 - **Constants** go in `crates/core/src/config.rs`; CSS constants in `styles/tokens.css`.
+- **Schema changes** need both `db/schema.sql` (fresh DBs) and a `MIGRATIONS` entry in
+  `db/mod.rs` (existing DBs), plus a test in `tests/catalog.rs`.
 - **No secrets.** There is no API key; the CLI uses the user's Claude Code login. Nothing to
   put in `.env`.
 - Data dir: `~/Library/Application Support/com.partgeist.desktop/`. Delete it to reset.

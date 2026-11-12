@@ -1,4 +1,4 @@
-use partgeist_core::claude::{analysis_prompt, analysis_schema, parse_cli_output};
+use partgeist_core::claude::{analysis_prompt, analysis_schema, ask_prompt, parse_cli_output, partial_text};
 use partgeist_core::models::{Category, ItemSummary};
 use serde::Deserialize;
 
@@ -29,6 +29,40 @@ fn falls_back_to_fenced_text_result() {
 }
 
 #[test]
+fn stream_json_log_yields_partial_text_then_final_result() {
+    let log = concat!(
+        "{\"type\":\"system\",\"subtype\":\"init\"}\n",
+        "{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"A resistor \"}}}\n",
+        "{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"limits current.\"}}}\n",
+        "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"A resistor limits current.\"}]}}\n",
+    );
+    assert_eq!(partial_text(log), "A resistor limits current.");
+    assert!(parse_cli_output(log).is_err(), "no result line yet");
+
+    let done = format!("{log}{{\"type\":\"result\",\"is_error\":false,\"result\":\"A resistor limits current.\",\"session_id\":\"s1\",\"usage\":{{\"output_tokens\":5}}}}\n");
+    let out = parse_cli_output(&done).unwrap();
+    assert_eq!(out.result, "A resistor limits current.");
+    assert_eq!(out.session_id.as_deref(), Some("s1"));
+}
+
+#[test]
+fn ask_prompt_truncates_descriptions() {
+    let items = vec![ItemSummary {
+        id: "i".into(),
+        category_id: "c".into(),
+        title: "LM386".into(),
+        part_number: Some("LM386N".into()),
+        count: 2,
+        primary_image_id: None,
+        excerpt: "x".repeat(300),
+    }];
+    let p = ask_prompt("something to amplify a speaker", &items, 40);
+    assert!(p.contains("i | LM386 | LM386N | 2 | "));
+    assert!(!p.contains(&"x".repeat(41)));
+    assert!(p.ends_with("Respond with the JSON object only."));
+}
+
+#[test]
 fn error_results_and_garbage_are_errors() {
     assert!(parse_cli_output(r#"{"is_error":true,"result":"budget exceeded"}"#).is_err());
     assert!(parse_cli_output("claude: command not found").is_err());
@@ -55,7 +89,7 @@ fn analysis_prompt_is_compact_and_lists_catalogue() {
         primary_image_id: None,
         excerpt: String::new(),
     }];
-    let p = analysis_prompt("/tmp/a.jpg", &cats, &existing);
+    let p = analysis_prompt(&cats, &existing);
     assert!(p.contains("- Electronics > Resistors"));
     assert!(p.contains("item-1 | 10 kΩ resistor | -"));
     assert!(p.len() < 600, "prompt should stay small: {}", p.len());

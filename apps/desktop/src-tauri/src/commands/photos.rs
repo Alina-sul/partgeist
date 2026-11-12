@@ -25,6 +25,11 @@ pub fn resolve_analysis(
 }
 
 #[tauri::command]
+pub fn ask_catalogue(core: State<Core>, question: String) -> Result<Job, String> {
+    core.ask_catalogue(&question).map_err(err)
+}
+
+#[tauri::command]
 pub fn category_for_path(core: State<Core>, path: Vec<String>) -> Result<Category, String> {
     core.category_for_path(&path).map_err(err)
 }

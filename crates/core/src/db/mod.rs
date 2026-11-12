@@ -19,7 +19,12 @@ use rusqlite::Connection;
 use crate::Result;
 
 const SCHEMA: &str = include_str!("schema.sql");
-const SCHEMA_VERSION: i64 = 1;
+
+/// Incremental migrations for databases created by older versions. `schema.sql` always
+/// describes the current shape (for fresh databases); each entry here upgrades one version.
+const MIGRATIONS: &[(i64, &str)] =
+    &[(2, "ALTER TABLE builds ADD COLUMN status TEXT NOT NULL DEFAULT 'planned'")];
+const SCHEMA_VERSION: i64 = 2;
 
 pub struct Db {
     conn: Mutex<Connection>,
@@ -41,11 +46,22 @@ impl Db {
 
     fn migrate(&self) -> Result<()> {
         let conn = self.conn();
+        let fresh: bool =
+            conn.query_row("SELECT COUNT(*) FROM sqlite_master WHERE name = 'schema_version'", [], |r| {
+                r.get::<_, i64>(0)
+            })? == 0;
         conn.execute_batch(SCHEMA)?;
-        let version: Option<i64> =
-            conn.query_row("SELECT version FROM schema_version", [], |r| r.get(0)).ok();
-        if version.is_none() {
+        if fresh {
             conn.execute("INSERT INTO schema_version(version) VALUES (?1)", [SCHEMA_VERSION])?;
+            return Ok(());
+        }
+        let mut version: i64 = conn.query_row("SELECT version FROM schema_version", [], |r| r.get(0))?;
+        for (target, sql) in MIGRATIONS {
+            if version < *target {
+                conn.execute_batch(sql)?;
+                conn.execute("UPDATE schema_version SET version = ?1", [target])?;
+                version = *target;
+            }
         }
         Ok(())
     }

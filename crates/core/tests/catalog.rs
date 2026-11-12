@@ -1,6 +1,6 @@
 mod common;
 
-use partgeist_core::models::{AnalysisDecision, ItemDraft, NoteSource};
+use partgeist_core::models::{AnalysisDecision, BuildStatus, ExportFormat, ItemDraft, NoteSource};
 
 fn draft(app: &partgeist_core::Partgeist, title: &str) -> ItemDraft {
     let cat = app.category_for_path(&["Electronics".into(), "Integrated Circuits".into()]).unwrap();
@@ -120,10 +120,79 @@ fn builds_track_items() {
 }
 
 #[test]
+fn marking_a_build_built_takes_parts_from_stock_and_back() {
+    let (_d, app) = common::app();
+    let item = app.db().insert_item(&draft(&app, "NE555 timer IC"), None).unwrap();
+    let build = app.create_build("Atari punk console", "").unwrap();
+    app.set_build_item(&build.id, &item.id, 5).unwrap();
+
+    let built = app.set_build_status(&build.id, BuildStatus::Built).unwrap();
+    assert_eq!(built.status, BuildStatus::Built);
+    assert_eq!(app.item(&item.id).unwrap().count, 0, "2 in stock, 5 used → clamps at 0");
+    assert!(app.set_build_item(&build.id, &item.id, 1).is_err(), "built builds are frozen");
+
+    app.set_build_status(&build.id, BuildStatus::Built).unwrap();
+    assert_eq!(app.item(&item.id).unwrap().count, 0, "idempotent");
+    app.set_build_status(&build.id, BuildStatus::Planned).unwrap();
+    assert_eq!(app.item(&item.id).unwrap().count, 5, "reopening returns the parts");
+}
+
+#[test]
+fn add_item_photo_attaches_and_sets_primary() {
+    let (dir, app) = common::app();
+    let photo = dir.path().join("photo.png");
+    common::fake_photo(&photo);
+    let item = app.db().insert_item(&draft(&app, "NE555 timer IC"), None).unwrap();
+    let image = app.add_item_photo(&item.id, &photo).unwrap();
+    assert_eq!(image.item_id.as_deref(), Some(item.id.as_str()));
+    assert_eq!(app.item(&item.id).unwrap().primary_image_id, Some(image.id));
+}
+
+#[test]
+fn export_json_and_csv() {
+    let (dir, app) = common::app();
+    let item = app.db().insert_item(&draft(&app, "NE555 timer, \"the classic\""), None).unwrap();
+    app.add_note(&item.id, "pin 1 is ground", NoteSource::User).unwrap();
+
+    let json_path = dir.path().join("out.json");
+    app.export_catalogue(ExportFormat::Json, &json_path).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&json_path).unwrap()).unwrap();
+    assert_eq!(v["items"][0]["categoryPath"][1], "Integrated Circuits");
+    assert_eq!(v["items"][0]["notes"][0]["body"], "pin 1 is ground");
+
+    let csv_path = dir.path().join("out.csv");
+    app.export_catalogue(ExportFormat::Csv, &csv_path).unwrap();
+    let csv = std::fs::read_to_string(&csv_path).unwrap();
+    assert!(csv.starts_with("title,part_number,category,count,"));
+    assert!(csv.contains("\"NE555 timer, \"\"the classic\"\"\",NE555P,Electronics > Integrated Circuits,2,"));
+}
+
+#[test]
+fn old_database_is_migrated() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("partgeist.db");
+    {
+        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE schema_version (version INTEGER NOT NULL); INSERT INTO schema_version VALUES (1);
+             CREATE TABLE builds (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+             INSERT INTO builds VALUES ('b1', 'old build', '', '2026-01-01');",
+        )
+        .unwrap();
+    }
+    let app =
+        partgeist_core::Partgeist::open_without_worker(partgeist_core::paths::Paths::at(dir.path()).unwrap())
+            .unwrap();
+    let build = app.build("b1").unwrap();
+    assert_eq!(build.status, BuildStatus::Planned);
+}
+
+#[test]
 fn settings_round_trip() {
     let (_d, app) = common::app();
     let mut s = app.settings().unwrap();
     assert_eq!(s.theme, "system");
+    assert_eq!(s.model_analyze, "sonnet");
     s.model_chat = "sonnet".into();
     s.chat_web_tools = true;
     let saved = app.save_settings(&s).unwrap();

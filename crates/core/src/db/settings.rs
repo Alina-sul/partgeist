@@ -2,6 +2,7 @@ use rusqlite::{params, OptionalExtension};
 
 use super::Db;
 use crate::config::settings_keys as k;
+use crate::config::DEFAULT_MODEL;
 use crate::models::Settings;
 use crate::Result;
 
@@ -27,8 +28,8 @@ impl Db {
             Ok(self.get_setting(key)?.unwrap_or_else(|| default.to_string()))
         };
         Ok(Settings {
-            model_analyze: get(k::MODEL_ANALYZE, "")?,
-            model_chat: get(k::MODEL_CHAT, "")?,
+            model_analyze: get(k::MODEL_ANALYZE, DEFAULT_MODEL)?,
+            model_chat: get(k::MODEL_CHAT, DEFAULT_MODEL)?,
             chat_web_tools: get(k::CHAT_WEB_TOOLS, "false")? == "true",
             theme: get(k::THEME, "system")?,
             claude_bin: get(k::CLAUDE_BIN, "")?,
