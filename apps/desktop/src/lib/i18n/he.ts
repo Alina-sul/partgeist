@@ -9,7 +9,6 @@ export const he: Record<Key, string> = {
   "common.save": "שמירה",
   "common.retry": "נסה שוב",
   "common.loading": "טוען…",
-  "common.refresh": "רענון",
   "common.edit": "עריכה",
   "common.remove": "הסרה",
   "common.add": "הוספה",

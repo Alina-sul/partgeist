@@ -126,3 +126,9 @@ fn item_text_prompts_share_the_style_rule_and_schema() {
     assert!(rewrite_system_prompt().ends_with(STYLE_RULE));
     assert!(STYLE_RULE.contains("[[ripple|"), "the UI parses [[term|hint]] markers");
 }
+
+#[test]
+fn strip_markers_keeps_only_the_term() {
+    use partgeist_core::claude::strip_markers;
+    assert_eq!(strip_markers("a [[ripple|wobble]] and [[coupling]] [[open"), "a ripple and coupling [[open");
+}

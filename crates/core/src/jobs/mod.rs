@@ -18,7 +18,7 @@ use tracing::{info, warn};
 use crate::claude::{self, ClaudeCall, Tools};
 use crate::config::{
     ANALYZE_MAX_TURNS, ASK_CATALOG_CAP, ASK_DESCRIPTION_CHARS, ASK_MAX_TURNS, CHAT_MAX_TURNS,
-    DEDUP_CATALOG_CAP, JOB_POLL_MS, MAX_PARALLEL_JOBS, SKETCH_MAX_TURNS,
+    DEDUP_CATALOG_CAP, JOB_POLL_MS, MAX_PARALLEL_JOBS, SKETCH_MAX_TURNS, TEXT_MAX_TURNS,
 };
 use crate::db::Db;
 use crate::models::{Job, JobDelta, JobKind, JobStatus, Language};
@@ -264,7 +264,7 @@ impl Worker {
             claude::translate_prompt(&item, input.lang),
             claude::TRANSLATE_SYSTEM_PROMPT.into(),
             input.model,
-            1,
+            TEXT_MAX_TURNS,
         );
         call.json_schema = Some(claude::translate_schema());
         Ok(call)
@@ -272,8 +272,12 @@ impl Worker {
 
     fn rewrite_call(&self, input: RewriteInput) -> Result<ClaudeCall> {
         let item = self.db.get_item(&input.item_id)?;
-        let mut call =
-            Self::one_shot(claude::rewrite_prompt(&item), claude::rewrite_system_prompt(), input.model, 1);
+        let mut call = Self::one_shot(
+            claude::rewrite_prompt(&item),
+            claude::rewrite_system_prompt(),
+            input.model,
+            TEXT_MAX_TURNS,
+        );
         call.json_schema = Some(claude::translate_schema());
         Ok(call)
     }

@@ -7,7 +7,6 @@ export const en = {
   "common.save": "Save",
   "common.retry": "Retry",
   "common.loading": "Loading…",
-  "common.refresh": "refresh",
   "common.edit": "edit",
   "common.remove": "remove",
   "common.add": "Add",

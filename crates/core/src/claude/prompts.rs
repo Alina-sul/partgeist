@@ -5,21 +5,54 @@ use crate::models::{Category, Item, ItemSummary, Language};
 pub const ANALYSIS_SYSTEM_PROMPT: &str = "You identify electronic, audio and technical parts from photos for a beginner's parts catalogue. Be precise, plain-spoken and brief. Never invent part numbers you cannot read. The owner knows nothing about electronics: for every electronic component, module, chip or board always fill description AND used_for. For self-explanatory everyday objects (hand tools, plain cables, screws) keep description to one sentence and set used_for to null.";
 
 /// Appended to every prompt that writes item text. Marked terms become hover-to-ask links in the UI.
-pub const STYLE_RULE: &str = " Writing style: for an amateur who likes technology. Short simple sentences; professional terms are welcome but explain each in a few words the first time. Split description and used_for into short paragraphs (1-3 sentences each) separated by a blank line. Mark each technical term a beginner may not know, the first time it appears, as [[term|explanation in up to 12 words]], e.g. [[ripple|small leftover wobble in a DC voltage]]; put the explanation only inside the marker, never again in the sentence. At most 6 per field. No other markdown.";
+pub const STYLE_RULE: &str = " Writing style: for an amateur who likes technology. Short simple sentences; professional terms are welcome but explain each in a few words the first time. Split description and used_for into short paragraphs (1-3 sentences each) separated by a blank line. Mark each technical term a beginner may not know, the first time it appears, as [[term|explanation in up to 12 words]], e.g. [[ripple|small leftover wobble in a DC voltage]]; put the explanation only inside the marker. Never explain a term in the running text: no \"X means…\", no quoted term followed by its meaning; turn every such explanation into a marker. At most 6 per field. No other markdown.";
 
 pub fn analysis_system_prompt() -> String {
     format!("{ANALYSIS_SYSTEM_PROMPT}{STYLE_RULE}")
 }
 
-pub const REWRITE_SYSTEM_PROMPT: &str = "You rewrite short parts-catalogue entries so an amateur understands them. Keep every fact, value, unit and part number and the same language as the input. Respond with the JSON object only.";
+pub const REWRITE_SYSTEM_PROMPT: &str = "You rewrite short parts-catalogue entries so an amateur understands them. Keep every fact, value, unit and part number and the same language as the input. Delete every sentence whose only job is to explain a term (\"X means…\", \"A capacitor stores…\") and move its meaning into a [[term|…]] marker on that term's first use. Example: \"A radial-lead cap. Radial-lead means both legs come out of one end.\" becomes \"A [[radial-lead|both legs come out of one end]] cap.\" Respond with the JSON object only.";
 
 pub fn rewrite_system_prompt() -> String {
     format!("{REWRITE_SYSTEM_PROMPT}{STYLE_RULE}")
 }
 
 /// Same JSON shape as a translation: the rewritten card replaces the item's source text.
+/// Existing markers are stripped so the model rewrites from scratch instead of minimally editing.
 pub fn rewrite_prompt(item: &Item) -> String {
-    format!("Rewrite in {}.\n{}", item.language.name(), item_lines(item))
+    let plain = Item {
+        description: strip_markers(&item.description),
+        used_for: item.used_for.as_deref().map(strip_markers),
+        ..item.clone()
+    };
+    format!(
+        "Rewrite in {}. Every sentence that explains a term must disappear; its meaning goes into the [[term|explanation]] marker.\n{}",
+        item.language.name(),
+        item_lines(&plain)
+    )
+}
+
+/// `[[term|hint]]` → `term`, `[[term]]` → `term`.
+pub fn strip_markers(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("[[") {
+        out.push_str(&rest[..start]);
+        let inner = &rest[start + 2..];
+        match inner.find("]]") {
+            Some(end) => {
+                let body = &inner[..end];
+                out.push_str(body.split('|').next().unwrap_or(body).trim());
+                rest = &inner[end + 2..];
+            }
+            None => {
+                rest = &rest[start..];
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 pub const SKETCH_SYSTEM_PROMPT: &str = "You draw engineering blueprint sketches of electronic and technical parts as SVG. Style: black ink on a white #ffffff background rect, clean technical line drawing, 1.5px strokes, no fill except white, no colour, no gradients, no text except short pin/lead labels and one title line in a monospace font at the bottom. Include: the body from its most recognisable view, leads or pins, polarity or orientation marks, one thin dimension line with the typical size. viewBox 0 0 600 600, drawing centred and filling about 70% of the canvas. Output only the SVG markup. No <script>, no external references.";
