@@ -5,6 +5,7 @@
     categoryTrail,
     deleteItem,
     getItem,
+    requestRewrite,
     requestSketch,
     requestTranslation,
     updateItem,
@@ -18,13 +19,14 @@
   import ImagePanel from "$lib/components/ImagePanel.svelte";
   import ItemEditForm from "$lib/components/ItemEditForm.svelte";
   import NotesSection from "$lib/components/NotesSection.svelte";
+  import RichText from "$lib/components/RichText.svelte";
   import Section from "$lib/components/Section.svelte";
-  import { sections } from "$lib/stores/sections.svelte";
   import { buildStatusLabel } from "$lib/format";
   import { categoryLabel } from "$lib/i18n/categories";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { href, navigate, router } from "$lib/router.svelte";
   import { categories } from "$lib/stores/categories.svelte";
+  import { watchJobs } from "$lib/stores/jobWatch.svelte";
   import { jobs } from "$lib/stores/jobs.svelte";
   import { run } from "$lib/stores/toast.svelte";
   import { ui } from "$lib/stores/ui.svelte";
@@ -37,6 +39,7 @@
   let editing = $state(false);
   let confirmDelete = $state(false);
   let chatOpen = $state(false);
+  let chatSeed = $state<string | null>(null);
   let notesKey = $state(0);
 
   async function load() {
@@ -56,7 +59,6 @@
     void i18n.lang;
     editing = false;
     chatOpen = false;
-    seenSketch = undefined;
     seenTranslation = undefined;
     void load();
   });
@@ -110,28 +112,30 @@
     }
   });
 
-  // Blueprint jobs for this item: show progress, reload once a drawing lands.
-  const sketchJobs = $derived(jobs.all.filter((j) => j.kind === "sketch" && j.itemId === id));
-  const sketchPending = $derived(
-    sketchJobs.some((j) => j.status === "queued" || j.status === "running"),
+  // Blueprint and rewrite jobs: show progress, reload once they land.
+  const sketch = watchJobs("sketch", () => id, load);
+  const rewrite = watchJobs(
+    "rewrite",
+    () => id,
+    () => {
+      askedFor = ""; // the rewrite dropped the cached translation; fetch a fresh one
+      void load();
+    },
   );
-  const sketchError = $derived(
-    sketchPending ? null : (sketchJobs.find((j) => j.status === "failed")?.error ?? null),
-  );
-  let seenSketch = $state<string | null | undefined>(undefined);
-  $effect(() => {
-    const done = sketchJobs.find((j) => j.status === "done");
-    const key = done ? `${done.id}:${done.updatedAt}` : null;
-    if (seenSketch === undefined) seenSketch = key;
-    else if (key !== seenSketch) {
-      seenSketch = key;
-      if (key) void load();
-    }
-  });
 
   async function redraw() {
     const j = await run(requestSketch(id));
     if (j) jobs.put(j);
+  }
+
+  async function simplify() {
+    const j = await run(requestRewrite(id));
+    if (j) jobs.put(j);
+  }
+
+  function askAbout(term: string) {
+    chatSeed = t("term.question", { term });
+    chatOpen = true;
   }
 
   $effect(() => {
@@ -179,8 +183,8 @@
         <ImagePanel
           sketchPath={item.sketchPath}
           color={item.color}
-          pending={sketchPending}
-          error={sketchError}
+          pending={sketch.pending}
+          error={sketch.error}
           onredraw={redraw}
         />
       </div>
@@ -195,17 +199,14 @@
                 {#if i > 0}<span class="sep">{i18n.dir === "rtl" ? "‹" : "›"}</span>{/if}
                 <a href={href(`/c/${c.id}`)}>{categoryLabel(c.name)}</a>
               {/each}
-              <span class="spacer"></span>
-              <button class="link" onclick={() => sections.collapseAll("item")}
-                >{t("tree.collapseAll")}</button
-              >
-              <button class="link" onclick={() => sections.expandAll("item")}
-                >{t("tree.expandAll")}</button
-              >
             </div>
             <h1 dir="auto">{shown.title}</h1>
             {#if item.partNumber}<div class="mono pn">{item.partNumber}</div>{/if}
-            {#if translating}
+            {#if rewrite.pending}
+              <span class="label pulse">{t("item.simplifying")}</span>
+            {:else if rewrite.error}
+              <span class="label err">{rewrite.error}</span>
+            {:else if translating}
               <span class="label pulse">{t("item.translating")}</span>
             {:else if translateError}
               <span class="label err">
@@ -221,6 +222,9 @@
             <span class="spacer"></span>
             <button class="btn" onclick={() => (chatOpen = true)}>{t("item.chat")}</button>
             <button class="link" onclick={() => (editing = true)}>{t("common.edit")}</button>
+            <button class="link" onclick={simplify} disabled={rewrite.pending}
+              >{t("item.simplify")}</button
+            >
             {#if confirmDelete}
               <Confirm
                 message={t("item.deleteQ")}
@@ -234,12 +238,12 @@
           </div>
 
           <Section page="item" id="what" title={t("field.whatItIs")}>
-            <p class="prose" dir="auto">{shown.description}</p>
+            <RichText text={shown.description} onask={askAbout} />
           </Section>
 
           {#if shown.usedFor}
             <Section page="item" id="usedFor" title={t("field.usedFor")}>
-              <p class="prose" dir="auto">{shown.usedFor}</p>
+              <RichText text={shown.usedFor} onask={askAbout} />
             </Section>
           {/if}
 
@@ -277,7 +281,11 @@
     <ChatDrawer
       itemId={id}
       title={shown.title}
-      onclose={() => (chatOpen = false)}
+      seed={chatSeed}
+      onclose={() => {
+        chatOpen = false;
+        chatSeed = null;
+      }}
       onnoteadded={() => notesKey++}
     />
   {/if}

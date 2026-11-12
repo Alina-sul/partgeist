@@ -10,7 +10,6 @@
   } from "$lib/api";
   import Confirm from "$lib/components/Confirm.svelte";
   import Section from "$lib/components/Section.svelte";
-  import { sections } from "$lib/stores/sections.svelte";
   import { buildStatusLabel } from "$lib/format";
   import { i18n, t } from "$lib/i18n/index.svelte";
 
@@ -118,12 +117,6 @@
           <h1 dir="auto">{build.name}</h1>
         </div>
         <div class="row">
-          <button class="link" onclick={() => sections.collapseAll("build")}
-            >{t("tree.collapseAll")}</button
-          >
-          <button class="link" onclick={() => sections.expandAll("build")}
-            >{t("tree.expandAll")}</button
-          >
           {#if built}
             <button class="btn" onclick={() => setStatus("planned")}>{t("build.reopen")}</button>
           {:else if confirmBuilt}

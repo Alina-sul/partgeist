@@ -4,6 +4,24 @@ use crate::models::{Category, Item, ItemSummary, Language};
 
 pub const ANALYSIS_SYSTEM_PROMPT: &str = "You identify electronic, audio and technical parts from photos for a beginner's parts catalogue. Be precise, plain-spoken and brief. Never invent part numbers you cannot read. The owner knows nothing about electronics: for every electronic component, module, chip or board always fill description AND used_for. For self-explanatory everyday objects (hand tools, plain cables, screws) keep description to one sentence and set used_for to null.";
 
+/// Appended to every prompt that writes item text. Marked terms become hover-to-ask links in the UI.
+pub const STYLE_RULE: &str = " Writing style: for an amateur who likes technology. Short simple sentences; professional terms are welcome but explain each in a few words the first time. Split description and used_for into short paragraphs (1-3 sentences each) separated by a blank line. Wrap each technical term a beginner may not know in double square brackets the first time it appears, e.g. [[ripple]] or [[polarity]], at most 6 per field. No other markdown.";
+
+pub fn analysis_system_prompt() -> String {
+    format!("{ANALYSIS_SYSTEM_PROMPT}{STYLE_RULE}")
+}
+
+pub const REWRITE_SYSTEM_PROMPT: &str = "You rewrite short parts-catalogue entries so an amateur understands them. Keep every fact, value, unit and part number and the same language as the input. Respond with the JSON object only.";
+
+pub fn rewrite_system_prompt() -> String {
+    format!("{REWRITE_SYSTEM_PROMPT}{STYLE_RULE}")
+}
+
+/// Same JSON shape as a translation: the rewritten card replaces the item's source text.
+pub fn rewrite_prompt(item: &Item) -> String {
+    format!("Rewrite in {}.\n{}", item.language.name(), item_lines(item))
+}
+
 pub const SKETCH_SYSTEM_PROMPT: &str = "You draw engineering blueprint sketches of electronic and technical parts as SVG. Style: black ink on a white #ffffff background rect, clean technical line drawing, 1.5px strokes, no fill except white, no colour, no gradients, no text except short pin/lead labels and one title line in a monospace font at the bottom. Include: the body from its most recognisable view, leads or pins, polarity or orientation marks, one thin dimension line with the typical size. viewBox 0 0 600 600, drawing centred and filling about 70% of the canvas. Output only the SVG markup. No <script>, no external references.";
 
 /// Appended to every prose-producing system prompt. English adds nothing (zero tokens).
@@ -14,7 +32,7 @@ pub fn language_rule(lang: Language) -> &'static str {
     }
 }
 
-pub const TRANSLATE_SYSTEM_PROMPT: &str = "You translate short parts-catalogue entries for a beginner. Keep part numbers, pin names, units, values and brand names exactly as written. Natural, plain wording. Respond with the JSON object only.";
+pub const TRANSLATE_SYSTEM_PROMPT: &str = "You translate short parts-catalogue entries for a beginner. Keep part numbers, pin names, units, values and brand names exactly as written. Natural, plain wording. Keep the blank lines between paragraphs and the [[term]] markers, translating the term inside them. Respond with the JSON object only.";
 
 /// JSON Schema for a translated item card.
 pub fn translate_schema() -> serde_json::Value {
@@ -31,9 +49,12 @@ pub fn translate_schema() -> serde_json::Value {
 }
 
 pub fn translate_prompt(item: &Item, to: Language) -> String {
+    format!("Translate into {}.\n{}", to.name(), item_lines(item))
+}
+
+fn item_lines(item: &Item) -> String {
     format!(
-        "Translate into {}.\nTitle: {}\nDescription: {}\nUsed for: {}",
-        to.name(),
+        "Title: {}\nDescription: {}\nUsed for: {}",
         item.title,
         item.description,
         item.used_for.as_deref().unwrap_or("-")
@@ -53,7 +74,7 @@ pub fn analysis_schema() -> serde_json::Value {
             "part_number": {"type": ["string", "null"], "description": "Marking or part number if legible"},
             "category_path": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 3,
                 "description": "English category names from root to leaf, 1-3 levels (e.g. Electronics > Capacitors). Reuse existing names when they fit; otherwise propose new ones that other parts will share."},
-            "description": {"type": "string", "description": "What it is, 2-3 plain sentences for a beginner"},
+            "description": {"type": "string", "description": "What it is, for a beginner: two short paragraphs"},
             "used_for": {"type": ["string", "null"], "description": "What people build with it, 1-2 sentences. null for self-explanatory everyday things (screwdriver, pliers, plain cable)."},
             "color": {"type": ["string", "null"], "description": "#rrggbb of the colour that identifies the part at a glance (LED colour, capacitor sleeve, wire insulation); null when colour is not distinctive (black ICs, plain metal)"},
             "confidence": {"type": "number", "minimum": 0, "maximum": 1},

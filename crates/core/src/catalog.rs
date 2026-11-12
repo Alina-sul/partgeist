@@ -9,7 +9,8 @@ use crate::db::Db;
 use crate::export;
 use crate::images;
 use crate::jobs::{
-    AnalyzeInput, AskInput, ChatInput, DeepDiveInput, Listeners, SketchInput, TranslateInput, Worker,
+    AnalyzeInput, AskInput, ChatInput, DeepDiveInput, Listeners, RewriteInput, SketchInput, TranslateInput,
+    Worker,
 };
 use crate::models::*;
 use crate::paths::Paths;
@@ -150,6 +151,17 @@ impl Partgeist {
             model: settings.model_chat,
         })?;
         Ok(Some(self.db.insert_job(JobKind::Translate, Some(item_id), None, &input)?))
+    }
+
+    /// Rewrites the item's source text in the beginner style; None while one is already running.
+    pub fn request_rewrite(&self, item_id: &str) -> Result<Option<Job>> {
+        self.db.get_item(item_id)?;
+        if self.db.has_active_job(JobKind::Rewrite, item_id)? {
+            return Ok(None);
+        }
+        let model = self.db.settings()?.model_chat;
+        let input = serde_json::to_value(RewriteInput { item_id: item_id.into(), model })?;
+        Ok(Some(self.db.insert_job(JobKind::Rewrite, Some(item_id), None, &input)?))
     }
 
     /// Queues a blueprint drawing for the item; replaces any existing sketch when it finishes.

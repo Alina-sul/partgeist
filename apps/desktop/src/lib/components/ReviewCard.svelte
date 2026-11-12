@@ -161,11 +161,9 @@
         <CategorySelect bind:value={categoryId} suggestion={suggestedPath} />
       </label>
       <label class="field"
-        ><span class="label">{t("field.whatItIs")}</span><textarea
-          class="textarea"
-          dir="auto"
-          bind:value={description}
-        ></textarea></label
+        ><span class="label"
+          >{t("field.whatItIs")} <span class="muted">{t("field.termHint")}</span></span
+        ><textarea class="textarea" dir="auto" bind:value={description}></textarea></label
       >
       <div class="field">
         <label class="check mono">

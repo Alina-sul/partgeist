@@ -10,7 +10,7 @@ API. Plan and decisions: `docs/PLAN.md`, `docs/DECISIONS.md`.
 | Path | What |
 |---|---|
 | `crates/core` | `partgeist-core`: SQLite (rusqlite + FTS5), photo staging + Claude-drawn SVG blueprints, Claude runner, durable job worker, `Partgeist` service façade. No UI deps. |
-| `crates/cli` | `partgeist` dev CLI: `analyze`, `sketch`, `chat`, `ask`, `search`, `categories`, `usage`. Fastest way to test without the GUI. |
+| `crates/cli` | `partgeist` dev CLI: `analyze`, `sketch`, `translate`, `rewrite`, `chat`, `ask`, `search`, `categories`, `usage`. Fastest way to test without the GUI. |
 | `apps/desktop/src-tauri` | Tauri shell. `commands/*.rs` are thin 1:1 wrappers over `Partgeist`; `lib.rs` wires state + emits `job-updated`. |
 | `apps/desktop/src` | Svelte 5 UI. `lib/api.ts` = typed IPC wrappers; `lib/types/` = **generated** from Rust (`pnpm gen:types`), never hand-edit. `styles/tokens.css` = all visual constants. |
 | `crates/core/tests` | Integration tests (catalogue, Claude output parsing). |
@@ -28,6 +28,7 @@ cd apps/desktop && pnpm tauri build                           # .app + .dmg in s
 cargo run -q -p partgeist -- --data-dir /tmp/pg analyze photo.jpg --save   # identify (+ save + blueprint), no GUI
 cargo run -q -p partgeist -- --data-dir /tmp/pg sketch <item-id>            # redraw an item's blueprint
 cargo run -q -p partgeist -- --data-dir /tmp/pg translate <item-id>         # translate into the settings language
+cargo run -q -p partgeist -- --data-dir /tmp/pg rewrite <item-id>           # rewrite in the beginner style ([[term]] markers)
 cargo run -q -p partgeist -- --data-dir /tmp/pg chat <item-id> "question"   # streamed chat
 cargo run -q -p partgeist -- --data-dir /tmp/pg ask "what can blink an LED"  # ask the catalogue
 ```
@@ -43,6 +44,9 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg ask "what can blink an LED"  # a
 - **Jobs are durable.** Never do Claude work inline in a command; insert a job and let the
   worker (`jobs/mod.rs`) run it. Job outputs are ingested in `jobs/ingest.rs`.
 - **Constants** go in `crates/core/src/config.rs`; CSS constants in `styles/tokens.css`.
+- **Item text is beginner prose with `[[term]]` markers** (`claude::STYLE_RULE`). The UI renders
+  it with `RichText.svelte` (paragraphs + hover-to-ask terms); strip markers with `richtext.plain`
+  anywhere else. Never add other markup to description/used_for.
 - **Every UI string goes through `src/lib/i18n`** (`t("key")`, dictionaries `en.ts` + `he.ts` with
   identical keys). Layout uses logical CSS properties (`inline-start`, not `left`) so RTL works.
 - **Schema changes** need both `db/schema.sql` (fresh DBs) and a `MIGRATIONS` entry in

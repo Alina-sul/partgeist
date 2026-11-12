@@ -135,6 +135,16 @@ impl Db {
         Ok(())
     }
 
+    /// Replaces the source text (e.g. after a beginner-style rewrite); cached translations go stale, so they are dropped.
+    pub fn set_item_text(&self, id: &str, text: &ItemText) -> Result<()> {
+        self.conn().execute(
+            "UPDATE items SET title = ?2, description = ?3, used_for = ?4, updated_at = ?5 WHERE id = ?1",
+            params![id, text.title, text.description, text.used_for, now()],
+        )?;
+        self.clear_translations(id)?;
+        self.reindex_item(id)
+    }
+
     pub fn set_sketch_path(&self, id: &str, path: &str) -> Result<()> {
         self.conn().execute(
             "UPDATE items SET sketch_path = ?2, updated_at = ?3 WHERE id = ?1",

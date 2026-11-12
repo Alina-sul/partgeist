@@ -118,3 +118,11 @@ fn translation_output_keeps_used_for() {
     }
     assert_eq!(out.structured::<Raw>().unwrap().used_for.as_deref(), Some("ש"));
 }
+
+#[test]
+fn item_text_prompts_share_the_style_rule_and_schema() {
+    use partgeist_core::claude::{analysis_system_prompt, rewrite_system_prompt, STYLE_RULE};
+    assert!(analysis_system_prompt().ends_with(STYLE_RULE));
+    assert!(rewrite_system_prompt().ends_with(STYLE_RULE));
+    assert!(STYLE_RULE.contains("[[ripple]]"), "the UI parses [[term]] markers");
+}

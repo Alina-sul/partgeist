@@ -12,6 +12,7 @@ const USAGE: &str = "usage: partgeist [--data-dir DIR] <command>
   analyze <image> [--save]     identify a photo, print the proposal (--save: create the item + draw its blueprint)
   sketch <item-id>             (re)draw an item's SVG blueprint with Claude
   translate <item-id>          translate an item into the UI language from settings
+  rewrite <item-id>            rewrite an item's text in the beginner style
   chat <item-id> <text>        chat about an item; streams the reply
   ask <question>               ask Claude across the whole catalogue
   search <query>               full-text search the catalogue
@@ -24,6 +25,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Some("analyze") => analyze(paths, &rest[1..]),
         Some("sketch") => sketch(paths, &rest[1..]),
         Some("translate") => translate(paths, &rest[1..]),
+        Some("rewrite") => rewrite(paths, &rest[1..]),
         Some("chat") => chat(paths, &rest[1..]),
         Some("ask") => ask(paths, &rest[1..]),
         Some("search") => search(paths, &rest[1..]),
@@ -76,6 +78,18 @@ fn sketch(paths: Paths, args: &[String]) -> Result<()> {
     let job = wait_for(&app, &app.request_sketch(item_id)?)?;
     println!("blueprint: {}", app.item(item_id)?.sketch_path.unwrap_or_default());
     print_cost(&job);
+    Ok(())
+}
+
+fn rewrite(paths: Paths, args: &[String]) -> Result<()> {
+    let Some(item_id) = args.first() else { bail!("rewrite <item-id>") };
+    let app = open_with_worker(paths)?;
+    match app.request_rewrite(item_id)? {
+        Some(job) => print_cost(&wait_for(&app, &job)?),
+        None => println!("a rewrite is already running"),
+    }
+    let item = app.item(item_id)?;
+    println!("{}\n\n{}\n\n{}", item.title, item.description, item.used_for.unwrap_or_default());
     Ok(())
 }
 

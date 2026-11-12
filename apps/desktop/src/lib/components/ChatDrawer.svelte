@@ -12,10 +12,12 @@
   interface Props {
     itemId: string;
     title: string;
+    /** A question to send as soon as the drawer opens (hover-to-ask on a term). */
+    seed?: string | null;
     onclose: () => void;
     onnoteadded: () => void;
   }
-  let { itemId, title, onclose, onnoteadded }: Props = $props();
+  let { itemId, title, seed = null, onclose, onnoteadded }: Props = $props();
 
   let messages = $state<ChatMessage[]>([]);
   let text = $state("");
@@ -52,11 +54,14 @@
 
   $effect(() => input?.focus());
 
-  async function send() {
-    const t = text.trim();
-    if (!t || pending) return;
+  $effect(() => {
+    if (seed) void send(seed);
+  });
+
+  async function send(body = text.trim()) {
+    if (!body || pending) return;
     text = "";
-    const j = await run(sendChat(itemId, t));
+    const j = await run(sendChat(itemId, body));
     if (j) {
       jobs.put(j);
       await reload();
@@ -146,7 +151,7 @@
         </button>
         <span class="label">{t("chat.hint")}</span>
       {/if}
-      <button class="btn btn-primary" onclick={send} disabled={!text.trim() || pending}
+      <button class="btn btn-primary" onclick={() => send()} disabled={!text.trim() || pending}
         >{t("chat.send")}</button
       >
     </div>

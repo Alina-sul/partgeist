@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use super::inputs::{AskInput, ChatInput, TranslateInput};
+use super::inputs::{AskInput, ChatInput, RewriteInput, TranslateInput};
 use crate::claude::CliOutput;
 use crate::config::{DEDUP_CATALOG_CAP, DEDUP_TITLE_SIMILARITY};
 use crate::db::jobs::JobRow;
@@ -38,6 +38,7 @@ pub(super) fn finish(db: &Db, paths: &Paths, row: &JobRow, out: &CliOutput) -> R
         JobKind::Ask => ask(db, row, out)?,
         JobKind::Sketch => sketch(db, paths, row, out)?,
         JobKind::Translate => translate(db, row, out)?,
+        JobKind::Rewrite => rewrite(db, row, out)?,
     };
     db.mark_job_done(
         &row.job.id,
@@ -142,17 +143,26 @@ struct RawTranslation {
     used_for: Option<String>,
 }
 
-fn translate(db: &Db, row: &JobRow, out: &CliOutput) -> Result<JobOutput> {
-    let input: TranslateInput = serde_json::from_value(row.input.clone())?;
+fn item_text(out: &CliOutput) -> Result<ItemText> {
     let raw: RawTranslation = out.structured()?;
     if raw.title.trim().is_empty() || raw.description.trim().is_empty() {
-        return Err(Error::Claude("empty translation".into()));
+        return Err(Error::Claude("empty item text".into()));
     }
-    let text = ItemText {
+    Ok(ItemText {
         title: raw.title,
         description: raw.description,
         used_for: raw.used_for.filter(|u| !u.trim().is_empty() && u.trim() != "-"),
-    };
-    db.set_translation(&input.item_id, input.lang, &text)?;
+    })
+}
+
+fn translate(db: &Db, row: &JobRow, out: &CliOutput) -> Result<JobOutput> {
+    let input: TranslateInput = serde_json::from_value(row.input.clone())?;
+    db.set_translation(&input.item_id, input.lang, &item_text(out)?)?;
     Ok(JobOutput::Translate { item_id: input.item_id, lang: input.lang })
+}
+
+fn rewrite(db: &Db, row: &JobRow, out: &CliOutput) -> Result<JobOutput> {
+    let input: RewriteInput = serde_json::from_value(row.input.clone())?;
+    db.set_item_text(&input.item_id, &item_text(out)?)?;
+    Ok(JobOutput::Rewrite { item_id: input.item_id })
 }

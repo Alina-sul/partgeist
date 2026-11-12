@@ -156,6 +156,8 @@ pub enum JobKind {
     Sketch,
     /// Translate an item's text into the other language.
     Translate,
+    /// Rewrite an item's source text in the beginner style (same language).
+    Rewrite,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -208,6 +210,9 @@ pub enum JobOutput {
     Translate {
         item_id: String,
         lang: Language,
+    },
+    Rewrite {
+        item_id: String,
     },
     /// Answer to a free-form question over the whole catalogue.
     Ask {
