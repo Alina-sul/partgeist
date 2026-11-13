@@ -57,7 +57,11 @@
   :global(:root[data-theme="dark"]) .art {
     background: #000;
   }
+  /* Absolute so the box is definite in WebKit: a percentage height inside a
+     grid cell sized by aspect-ratio can resolve to auto and overflow downward. */
   .art img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;
