@@ -99,6 +99,11 @@ impl Partgeist {
         Ok(images::stage_photo(&self.paths, source)?.to_string_lossy().into_owned())
     }
 
+    /// [`Self::import_photo`] for a photo uploaded from a phone as bytes.
+    pub fn import_photo_bytes(&self, bytes: &[u8]) -> Result<String> {
+        Ok(images::stage_photo_bytes(&self.paths, bytes)?.to_string_lossy().into_owned())
+    }
+
     /// Removes a staged photo the user dropped from the tray without identifying it.
     pub fn discard_photo(&self, path: &str) -> Result<()> {
         if !Path::new(path).starts_with(self.paths.photos_dir()) {
@@ -209,8 +214,13 @@ impl Partgeist {
         self.db.insert_job(JobKind::Sketch, Some(item_id), None, &input)
     }
 
-    pub fn builds_using_item(&self, item_id: &str) -> Result<Vec<(Build, i64)>> {
-        self.db.builds_using_item(item_id)
+    pub fn builds_using_item(&self, item_id: &str) -> Result<Vec<BuildUsage>> {
+        Ok(self
+            .db
+            .builds_using_item(item_id)?
+            .into_iter()
+            .map(|(build, quantity)| BuildUsage { build, quantity })
+            .collect())
     }
 
     /// Resolves a proposal's category path to a category id, creating missing leaves.

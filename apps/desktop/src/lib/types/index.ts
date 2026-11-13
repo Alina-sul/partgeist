@@ -4,6 +4,7 @@ export type { AnalysisProposal } from "./AnalysisProposal";
 export type { Build } from "./Build";
 export type { BuildItem } from "./BuildItem";
 export type { BuildStatus } from "./BuildStatus";
+export type { BuildUsage } from "./BuildUsage";
 export type { Category } from "./Category";
 export type { ChatMessage } from "./ChatMessage";
 export type { ChatRole } from "./ChatRole";

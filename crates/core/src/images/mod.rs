@@ -7,5 +7,5 @@
 mod photo;
 mod svg;
 
-pub use photo::stage_photo;
+pub use photo::{stage_photo, stage_photo_bytes};
 pub use svg::{sanitise_svg, write_sketch};

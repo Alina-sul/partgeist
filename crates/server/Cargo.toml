@@ -1,0 +1,25 @@
+[package]
+name = "partgeist-server"
+description = "HTTP mirror of the Partgeist commands so a phone can use the catalogue on the Mac"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+partgeist-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "fs"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+futures-util = { version = "0.3", default-features = false }
+include_dir = "0.7"
+mime_guess = "2"
+
+[dev-dependencies]
+tempfile = "3"
+image = { version = "0.25", default-features = false, features = ["png"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }

@@ -10,7 +10,6 @@
     requestTranslation,
     retryJob,
     updateItem,
-    type BuildUsage,
   } from "$lib/api";
   import BuildPicker from "$lib/components/BuildPicker.svelte";
   import ChatDrawer from "$lib/components/ChatDrawer.svelte";
@@ -31,7 +30,7 @@
   import { jobs } from "$lib/stores/jobs.svelte";
   import { run } from "$lib/stores/toast.svelte";
   import { ui } from "$lib/stores/ui.svelte";
-  import type { Crumb, Item, ItemDraft } from "$lib/types";
+  import type { BuildUsage, Crumb, Item, ItemDraft } from "$lib/types";
 
   const id = $derived(router.current.params.id ?? "");
   let item = $state<Item | null>(null);

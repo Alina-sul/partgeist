@@ -1,5 +1,4 @@
-use partgeist_core::models::{Build, ChatMessage, Item, ItemDraft, Job, Note, NoteSource};
-use serde::Serialize;
+use partgeist_core::models::{BuildUsage, ChatMessage, Item, ItemDraft, Job, Note, NoteSource};
 use tauri::State;
 
 use crate::state::{err, Core};
@@ -69,19 +68,7 @@ pub fn request_deep_dive(core: State<Core>, item_id: String) -> Result<Job, Stri
     core.request_deep_dive(&item_id).map_err(err)
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BuildUsage {
-    pub build: Build,
-    pub quantity: i64,
-}
-
 #[tauri::command]
 pub fn builds_using_item(core: State<Core>, item_id: String) -> Result<Vec<BuildUsage>, String> {
-    Ok(core
-        .builds_using_item(&item_id)
-        .map_err(err)?
-        .into_iter()
-        .map(|(build, quantity)| BuildUsage { build, quantity })
-        .collect())
+    core.builds_using_item(&item_id).map_err(err)
 }

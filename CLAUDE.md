@@ -10,7 +10,8 @@ API. Plan and decisions: `docs/PLAN.md`, `docs/DECISIONS.md`.
 | Path | What |
 |---|---|
 | `crates/core` | `partgeist-core`: SQLite (rusqlite + FTS5), photo staging + Claude-drawn SVG blueprints, Claude runner, durable job worker, `Partgeist` service façade. No UI deps. |
-| `crates/cli` | `partgeist` dev CLI: `analyze`, `sketch`, `translate`, `rewrite`, `chat`, `ask`, `search`, `categories`, `usage`. Fastest way to test without the GUI. |
+| `crates/server` | `partgeist-server`: axum HTTP mirror of the commands (`POST /api/call/<name>`, same camelCase args as IPC), `POST /api/photos` upload, `GET /api/events` SSE, `/files` for blueprints/staged photos, embedded `apps/desktop/dist`. Phones use it; the desktop app starts it. `dispatch.rs` must list every Tauri command. |
+| `crates/cli` | `partgeist` dev CLI: `analyze`, `sketch`, `translate`, `rewrite`, `chat`, `ask`, `search`, `categories`, `usage`, `serve`. Fastest way to test without the GUI. |
 | `apps/desktop/src-tauri` | Tauri shell. `commands/*.rs` are thin 1:1 wrappers over `Partgeist`; `lib.rs` wires state + emits `job-updated`. |
 | `apps/desktop/src` | Svelte 5 UI. `lib/api.ts` = typed IPC wrappers; `lib/types/` = **generated** from Rust (`pnpm gen:types`), never hand-edit. `styles/tokens.css` = all visual constants. |
 | `crates/core/tests` | Integration tests (catalogue, Claude output parsing). |
@@ -31,6 +32,8 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg translate <item-id>         # tr
 cargo run -q -p partgeist -- --data-dir /tmp/pg rewrite <item-id>           # rewrite in the beginner style ([[term]] markers)
 cargo run -q -p partgeist -- --data-dir /tmp/pg chat <item-id> "question"   # streamed chat
 cargo run -q -p partgeist -- --data-dir /tmp/pg ask "what can blink an LED"  # ask the catalogue
+cargo run -q -p partgeist -- --data-dir /tmp/pg serve                       # headless HTTP server (phones)
+curl -s localhost:7433/api/call/list_categories -X POST                     # poke the server
 ```
 
 ## Rules specific to this repo
@@ -54,6 +57,11 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg ask "what can blink an LED"  # a
 - **No secrets.** There is no API key; the CLI uses the user's Claude Code login. Nothing to
   put in `.env`.
 - Data dir: `~/Library/Application Support/com.partgeist.desktop/`. Delete it to reset.
+- **Phone access.** The app listens on `127.0.0.1:7433` (`PARTGEIST_LISTEN` overrides). No auth
+  of its own: expose it with `tailscale serve --bg 7433`, never by port-forwarding. Adding a
+  Tauri command means adding its arm in `crates/server/src/dispatch.rs` too.
+- `crates/server` embeds `apps/desktop/dist` at compile time: run `pnpm -C apps/desktop build`
+  once before `cargo build` on a fresh clone (CI writes a placeholder).
 - Dev note: quit the installed app before running CLI jobs against its data dir; both workers
   poll the same `jobs` table and the app (possibly an older build) may claim the job first.
 - Dev note: `claude` refuses to start inside another Claude Code session; the runner strips

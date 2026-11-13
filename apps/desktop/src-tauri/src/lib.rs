@@ -1,4 +1,5 @@
-//! Tauri shell: wires the core service into the window and exposes typed commands.
+//! Tauri shell: wires the core service into the window, exposes typed commands and starts the
+//! HTTP server phones use.
 
 mod commands;
 mod state;
@@ -19,21 +20,31 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let job_handle = app.handle().clone();
-            let delta_handle = app.handle().clone();
+            let hub = partgeist_server::EventHub::new();
+            let (job_handle, job_hub) = (app.handle().clone(), hub.clone());
+            let (delta_handle, delta_hub) = (app.handle().clone(), hub.clone());
+            // Every job event goes to the window and to connected phones.
             let listeners = partgeist_core::jobs::Listeners {
                 job: Arc::new(move |job: &partgeist_core::models::Job| {
+                    job_hub.job(job);
                     if let Err(e) = job_handle.emit(JOB_EVENT, job) {
                         tracing::warn!("emit failed: {e}");
                     }
                 }),
                 delta: Arc::new(move |delta: &partgeist_core::models::JobDelta| {
+                    delta_hub.delta(delta);
                     if let Err(e) = delta_handle.emit(DELTA_EVENT, delta) {
                         tracing::warn!("emit failed: {e}");
                     }
                 }),
             };
             let core = state::open_core(listeners)?;
+            match partgeist_server::listen_addr() {
+                Ok(addr) => {
+                    partgeist_server::spawn(Arc::clone(&core), hub, addr);
+                }
+                Err(e) => tracing::error!("{}: {e}; phone access disabled", partgeist_server::LISTEN_ENV),
+            }
             app.manage(core);
             Ok(())
         })
