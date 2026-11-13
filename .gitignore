@@ -7,3 +7,6 @@ dist
 apps/desktop/src-tauri/gen
 # ts-rs default output (we export into apps/desktop/src/lib/types instead)
 crates/core/bindings
+
+# Claude Code session data and worktrees
+.claude/
