@@ -81,11 +81,14 @@ export const requestSketch = (itemId: string) => invoke<Job>("request_sketch", {
 /** Translate the item into the current UI language; null when there is nothing to do. */
 export const requestTranslation = (itemId: string) =>
   invoke<Job | null>("request_translation", { itemId });
+/** After a language switch: queue a translation for every item that lacks one. */
+export const requestMissingTranslations = () => invoke<Job[]>("request_missing_translations");
 /** Rewrite the item's source text in the beginner style; null while one is already running. */
 export const requestRewrite = (itemId: string) => invoke<Job | null>("request_rewrite", { itemId });
 export const resolveAnalysis = (jobId: string, decision: AnalysisDecision) =>
   invoke<Item | null>("resolve_analysis", { jobId, decision });
-export const categoryForPath = (path: string[]) => invoke<Category>("category_for_path", { path });
+export const categoryForPath = (path: string[], pathHe: string[]) =>
+  invoke<Category>("category_for_path", { path, pathHe });
 
 // --- builds --------------------------------------------------------------------------------
 export const listBuilds = () => invoke<Build[]>("list_builds");

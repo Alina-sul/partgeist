@@ -4,17 +4,22 @@ use super::{new_id, now, Db};
 use crate::models::{Category, Crumb};
 use crate::{Error, Result};
 
+fn clean(name: Option<&str>) -> Option<String> {
+    name.map(str::trim).filter(|s| !s.is_empty()).map(String::from)
+}
+
 fn row_to_category(r: &Row) -> rusqlite::Result<Category> {
     Ok(Category {
         id: r.get(0)?,
         parent_id: r.get(1)?,
         name: r.get(2)?,
-        sort: r.get(3)?,
-        item_count: r.get(4)?,
+        name_he: r.get(3)?,
+        sort: r.get(4)?,
+        item_count: r.get(5)?,
     })
 }
 
-const SELECT: &str = "SELECT c.id, c.parent_id, c.name, c.sort,
+const SELECT: &str = "SELECT c.id, c.parent_id, c.name, c.name_he, c.sort,
         (SELECT COUNT(*) FROM items i WHERE i.category_id = c.id)
      FROM categories c";
 
@@ -33,13 +38,24 @@ impl Db {
             .ok_or_else(|| Error::NotFound(format!("category {id}")))
     }
 
-    pub fn insert_category(&self, parent_id: Option<&str>, name: &str) -> Result<Category> {
+    pub fn insert_category(
+        &self,
+        parent_id: Option<&str>,
+        name: &str,
+        name_he: Option<&str>,
+    ) -> Result<Category> {
         let id = new_id();
         self.conn().execute(
-            "INSERT INTO categories(id, parent_id, name, sort, created_at) VALUES (?1, ?2, ?3, 0, ?4)",
-            params![id, parent_id, name.trim(), now()],
+            "INSERT INTO categories(id, parent_id, name, name_he, sort, created_at) VALUES (?1, ?2, ?3, ?4, 0, ?5)",
+            params![id, parent_id, name.trim(), clean(name_he), now()],
         )?;
         self.get_category(&id)
+    }
+
+    pub fn set_category_name_he(&self, id: &str, name_he: &str) -> Result<()> {
+        self.conn()
+            .execute("UPDATE categories SET name_he = ?2 WHERE id = ?1", params![id, clean(Some(name_he))])?;
+        Ok(())
     }
 
     /// Case-insensitive lookup of a child by name.
@@ -54,16 +70,23 @@ impl Db {
     }
 
     /// Walk a path of names from the root, creating missing nodes. Returns the leaf.
-    pub fn ensure_category_path(&self, path: &[String]) -> Result<Category> {
+    /// `path_he` (same length, or empty) names new nodes in Hebrew and fills in old ones
+    /// that have no Hebrew name yet.
+    pub fn ensure_category_path(&self, path: &[String], path_he: &[String]) -> Result<Category> {
         if path.is_empty() {
             return Err(Error::Invalid("empty category path".into()));
         }
         let mut parent: Option<Category> = None;
-        for name in path {
+        for (i, name) in path.iter().enumerate() {
             let parent_id = parent.as_ref().map(|c| c.id.as_str());
-            let node = match self.find_child_category(parent_id, name)? {
-                Some(c) => c,
-                None => self.insert_category(parent_id, name)?,
+            let he = path_he.get(i).map(String::as_str).filter(|h| !h.trim().is_empty());
+            let node = match (self.find_child_category(parent_id, name)?, he) {
+                (Some(c), Some(he)) if c.name_he.is_none() => {
+                    self.set_category_name_he(&c.id, he)?;
+                    self.get_category(&c.id)?
+                }
+                (Some(c), _) => c,
+                (None, he) => self.insert_category(parent_id, name, he)?,
             };
             parent = Some(node);
         }

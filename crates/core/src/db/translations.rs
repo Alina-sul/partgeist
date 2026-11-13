@@ -32,6 +32,18 @@ impl Db {
             .is_some())
     }
 
+    /// Items written in another language that have no cached translation into `lang`.
+    pub fn items_missing_translation(&self, lang: Language) -> Result<Vec<String>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT i.id FROM items i WHERE i.language != ?1
+               AND NOT EXISTS (SELECT 1 FROM item_translations t WHERE t.item_id = i.id AND t.lang = ?1)
+             ORDER BY i.updated_at DESC",
+        )?;
+        let rows = stmt.query_map([lang.code()], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub(super) fn clear_translations(&self, item_id: &str) -> Result<()> {
         self.conn().execute("DELETE FROM item_translations WHERE item_id = ?1", [item_id])?;
         Ok(())

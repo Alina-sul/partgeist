@@ -133,7 +133,7 @@ fn analyze(paths: Paths, args: &[String]) -> Result<()> {
             draft: ItemDraft {
                 title: proposal.title,
                 part_number: proposal.part_number,
-                category_id: app.category_for_path(&proposal.category_path)?.id,
+                category_id: app.category_for_path(&proposal.category_path, &proposal.category_path_he)?.id,
                 description: proposal.description,
                 used_for: proposal.used_for,
                 color: proposal.color,

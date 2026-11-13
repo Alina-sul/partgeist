@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS categories (
     id         TEXT PRIMARY KEY,
     parent_id  TEXT REFERENCES categories(id) ON DELETE CASCADE,
     name       TEXT NOT NULL,
+    name_he    TEXT,
     sort       INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     UNIQUE (parent_id, name)

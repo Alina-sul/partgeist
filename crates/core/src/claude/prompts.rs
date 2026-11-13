@@ -108,6 +108,8 @@ pub fn analysis_schema() -> serde_json::Value {
             "part_number": {"type": ["string", "null"], "description": "Marking or part number if legible"},
             "category_path": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 3,
                 "description": "English category names from root to leaf, 1-3 levels (e.g. Electronics > Capacitors). Reuse existing names when they fit; otherwise propose new ones that other parts will share."},
+            "category_path_he": {"type": "array", "items": {"type": "string"},
+                "description": "The same path in Hebrew, one name per level"},
             "description": {"type": "string", "description": "What it is, for a beginner: two short paragraphs"},
             "used_for": {"type": ["string", "null"], "description": "What people build with it, 1-2 sentences. null for self-explanatory everyday things (screwdriver, pliers, plain cable)."},
             "color": {"type": ["string", "null"], "description": "#rrggbb of the colour that identifies the part at a glance (LED colour, capacitor sleeve, wire insulation); null when colour is not distinctive (black ICs, plain metal)"},

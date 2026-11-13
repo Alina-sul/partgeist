@@ -1,7 +1,8 @@
+import { categories } from "$lib/stores/categories.svelte";
 import { i18n } from "./index.svelte";
 
-// Hebrew labels for the seeded tree (crates/core/src/seed.rs). Names stay English in the
-// database and in every call to the backend; only the display changes.
+// Fallback Hebrew labels for common category names. Categories carry their own `nameHe`
+// (proposed by Claude with the path); this list covers older rows that have none.
 const HEBREW: Record<string, string> = {
   Electronics: "אלקטרוניקה",
   Resistors: "נגדים",
@@ -45,10 +46,18 @@ const HEBREW: Record<string, string> = {
   "Fasteners & Standoffs": "ברגים ומרווחים",
   "Knobs & Caps": "כפתורים וכיפות",
   Heatsinks: "גופי קירור",
+  "Microcontroller Boards": "לוחות מיקרו־בקר",
+  "Power Modules": "מודולי כוח",
+  "Sensor Modules": "מודולי חיישנים",
   Other: "אחר",
 };
 
-/** Display label for a category name in the current language. */
-export function categoryLabel(name: string): string {
-  return i18n.lang === "he" ? (HEBREW[name] ?? name) : name;
+/** Display label for a category in the current language: its own Hebrew name, else the fallback list. */
+export function categoryLabel(name: string, nameHe?: string | null): string {
+  return i18n.lang === "he" ? nameHe || HEBREW[name] || name : name;
+}
+
+/** Label for a category looked up by id in the store (crumbs carry only id + English name). */
+export function categoryLabelById(id: string, name: string): string {
+  return categoryLabel(name, categories.byId(id)?.nameHe);
 }

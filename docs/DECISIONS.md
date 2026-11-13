@@ -2,6 +2,17 @@
 
 Short log of choices that are not obvious from the code. Newest first.
 
+## 2026-11-13 — Categories carry a Hebrew name; a language switch translates every item
+New categories Claude proposed showed in English because the Hebrew labels were a fixed list
+in the UI. Claude now returns `category_path_he` with every identification (a few tokens) and
+`categories.name_he` stores it: new nodes get it on creation, old nodes are backfilled the
+next time a path passes through them, and the fixed list remains a fallback. In Hebrew mode,
+renaming or creating a category edits the Hebrew label; the English name stays the key used
+in prompts. Switching the language also queues one translation job per item that has none in
+the new language (`request_missing_translations`), and grids refetch whenever a translate or
+rewrite job finishes (`jobs.textVersion`), so the whole catalogue catches up within seconds
+instead of item by item on visit.
+
 ## 2026-11-13 — Chat waits for the whole answer, then reveals it word by word
 Live markdown streaming re-laid out the drawer on every delta and looked jumpy. The drawer now
 shows typing dots until the job lands and animates the finished message in word-sized steps

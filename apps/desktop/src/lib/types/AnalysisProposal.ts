@@ -10,6 +10,10 @@ export type AnalysisProposal = {
    * Path of category names from the root, e.g. ["Electronics", "Semiconductors", "ICs"].
    */
   categoryPath: Array<string>;
+  /**
+   * Hebrew names for the same path (same length when Claude gave them, else empty).
+   */
+  categoryPathHe: Array<string>;
   description: string;
   usedFor: string | null;
   color: string | null;

@@ -18,7 +18,7 @@
   {/if}
   {#each options as o (o.id)}
     <option value={o.id}
-      >{"  ".repeat(o.depth)}{categoryLabel(o.label.split(" / ").at(-1) ?? "")}</option
+      >{"  ".repeat(o.depth)}{categoryLabel(o.label.split(" / ").at(-1) ?? "", o.nameHe)}</option
     >
   {/each}
 </select>

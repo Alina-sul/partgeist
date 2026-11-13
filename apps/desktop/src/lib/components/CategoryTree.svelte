@@ -152,7 +152,7 @@
     <button class="tiny danger" onclick={commit}>{t("common.yes")}</button>
     <button class="tiny" onclick={cancel}>{t("common.no")}</button>
   {:else}
-    <a class="name" href={href(`/c/${c.id}`)}>{categoryLabel(c.name)}</a>
+    <a class="name" href={href(`/c/${c.id}`)}>{categoryLabel(c.name, c.nameHe)}</a>
     <span class="mono n">
       {(isRoot ? categories.subtreeCount(c.id) : Number(c.itemCount)) || ""}
     </span>

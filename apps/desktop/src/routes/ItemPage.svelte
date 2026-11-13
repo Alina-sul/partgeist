@@ -23,7 +23,7 @@
   import RichText from "$lib/components/RichText.svelte";
   import Section from "$lib/components/Section.svelte";
   import { buildStatusLabel } from "$lib/format";
-  import { categoryLabel } from "$lib/i18n/categories";
+  import { categoryLabelById } from "$lib/i18n/categories";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { href, navigate, router } from "$lib/router.svelte";
   import { categories } from "$lib/stores/categories.svelte";
@@ -180,7 +180,7 @@
             <div class="trail mono">
               {#each trail as c, i (c.id)}
                 {#if i > 0}<span class="sep">{i18n.dir === "rtl" ? "‹" : "›"}</span>{/if}
-                <a href={href(`/c/${c.id}`)}>{categoryLabel(c.name)}</a>
+                <a href={href(`/c/${c.id}`)}>{categoryLabelById(c.id, c.name)}</a>
               {/each}
             </div>
             <h1 dir="auto">{shown.title}</h1>

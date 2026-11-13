@@ -49,6 +49,7 @@ cargo run -q -p partgeist -- --data-dir /tmp/pg ask "what can blink an LED"  # a
   anywhere else. Never add other markup to description/used_for.
 - **Every UI string goes through `src/lib/i18n`** (`t("key")`, dictionaries `en.ts` + `he.ts` with
   identical keys). Layout uses logical CSS properties (`inline-start`, not `left`) so RTL works.
+  Category names: English `name` is the key, `name_he` the Hebrew label (`categoryLabel(name, nameHe)`).
 - **Schema changes** need both `db/schema.sql` (fresh DBs) and a `MIGRATIONS` entry in
   `db/mod.rs` (existing DBs), plus a test in `tests/catalog.rs`.
 - **No secrets.** There is no API key; the CLI uses the user's Claude Code login. Nothing to

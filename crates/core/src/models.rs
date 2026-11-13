@@ -10,7 +10,10 @@ use ts_rs::TS;
 pub struct Category {
     pub id: String,
     pub parent_id: Option<String>,
+    /// English name: the key used in prompts and for matching paths.
     pub name: String,
+    /// Hebrew display name, proposed by Claude or typed by the owner.
+    pub name_he: Option<String>,
     #[ts(type = "number")]
     pub sort: i64,
     /// Items directly in this category (not descendants).
@@ -250,6 +253,8 @@ pub struct AnalysisProposal {
     pub part_number: Option<String>,
     /// Path of category names from the root, e.g. ["Electronics", "Semiconductors", "ICs"].
     pub category_path: Vec<String>,
+    /// Hebrew names for the same path (same length when Claude gave them, else empty).
+    pub category_path_he: Vec<String>,
     pub description: String,
     pub used_for: Option<String>,
     pub color: Option<String>,

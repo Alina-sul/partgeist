@@ -56,8 +56,10 @@ const MIGRATIONS: &[(i64, &str)] = &[
              title TEXT NOT NULL, description TEXT NOT NULL, used_for TEXT, created_at TEXT NOT NULL,
              PRIMARY KEY (item_id, lang));",
     ),
+    // Claude proposes a Hebrew name with every category path; the English name stays the key.
+    (7, "ALTER TABLE categories ADD COLUMN name_he TEXT"),
 ];
-const SCHEMA_VERSION: i64 = 6;
+const SCHEMA_VERSION: i64 = 7;
 
 pub struct Db {
     conn: Mutex<Connection>,

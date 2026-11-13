@@ -54,10 +54,18 @@ impl Partgeist {
         if name.trim().is_empty() {
             return Err(Error::Invalid("category name is empty".into()));
         }
-        self.db.insert_category(parent_id, name)
+        // Typed in the UI language: in Hebrew mode the text is both the key and the label.
+        match self.db.settings()?.language {
+            Language::He => self.db.insert_category(parent_id, name, Some(name)),
+            Language::En => self.db.insert_category(parent_id, name, None),
+        }
     }
+    /// Renames in the UI language: Hebrew mode edits the Hebrew label, English the key.
     pub fn rename_category(&self, id: &str, name: &str) -> Result<()> {
-        self.db.rename_category(id, name)
+        match self.db.settings()?.language {
+            Language::He => self.db.set_category_name_he(id, name),
+            Language::En => self.db.rename_category(id, name),
+        }
     }
     pub fn delete_category(&self, id: &str) -> Result<()> {
         self.db.delete_category(id)
@@ -175,17 +183,33 @@ impl Partgeist {
     pub fn request_translation(&self, item_id: &str) -> Result<Option<Job>> {
         let item = self.db.get_item(item_id)?;
         let settings = self.db.settings()?;
-        let lang = settings.language;
-        if item.language == lang
-            || self.db.has_translation(item_id, lang)?
-            || self.db.has_active_job(JobKind::Translate, item_id)?
-        {
+        if item.language == settings.language || self.db.has_translation(item_id, settings.language)? {
+            return Ok(None);
+        }
+        self.queue_translation(item_id, &settings)
+    }
+
+    /// After a language switch: one translation job per item that has none in the new
+    /// language, so grids catch up without visiting every item. Already-queued items are skipped.
+    pub fn request_missing_translations(&self) -> Result<Vec<Job>> {
+        let settings = self.db.settings()?;
+        let mut jobs = Vec::new();
+        for id in self.db.items_missing_translation(settings.language)? {
+            if let Some(job) = self.queue_translation(&id, &settings)? {
+                jobs.push(job);
+            }
+        }
+        Ok(jobs)
+    }
+
+    fn queue_translation(&self, item_id: &str, settings: &Settings) -> Result<Option<Job>> {
+        if self.db.has_active_job(JobKind::Translate, item_id)? {
             return Ok(None);
         }
         let input = serde_json::to_value(TranslateInput {
             item_id: item_id.into(),
-            lang,
-            model: settings.model_chat,
+            lang: settings.language,
+            model: settings.model_chat.clone(),
         })?;
         Ok(Some(self.db.insert_job(JobKind::Translate, Some(item_id), None, &input)?))
     }
@@ -214,10 +238,10 @@ impl Partgeist {
     }
 
     /// Resolves a proposal's category path to a category id, creating missing leaves.
-    pub fn category_for_path(&self, path: &[String]) -> Result<Category> {
-        match self.db.ensure_category_path(path) {
+    pub fn category_for_path(&self, path: &[String], path_he: &[String]) -> Result<Category> {
+        match self.db.ensure_category_path(path, path_he) {
             Ok(c) => Ok(c),
-            Err(_) => self.db.ensure_category_path(&["Other".to_string()]),
+            Err(_) => self.db.ensure_category_path(&["Other".to_string()], &["אחר".to_string()]),
         }
     }
 
