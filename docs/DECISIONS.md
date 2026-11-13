@@ -150,3 +150,23 @@ cheap in a web view and expensive in egui/iced. All logic stays in Rust; the UI 
 ## 2026-11-12 — FTS row rebuilt in code, not triggers
 `reindex_item` concatenates the item fields and its notes into one FTS row per item. Easier to reason
 about than six triggers and keeps all index logic in `search.rs`.
+
+## Phone access = Mac as server, phone as PWA (2026-11-13)
+
+Alina wants Partgeist on her phone with camera upload and the same catalogue as the Mac.
+Claude Code CLI only runs under her Mac login, so the Mac stays the single brain and the single
+database; the phone is a thin client and there is nothing to sync. `crates/server` embeds an
+axum server in the desktop app (and in `partgeist serve`): `POST /api/call/<command>` takes the
+same camelCase JSON arguments as the Tauri command of that name and returns its result, so the
+UI's `api.ts` only swaps the transport. Photos reach the Mac through `POST /api/photos`
+(multipart) and are staged exactly like dropped files, i.e. deleted after the analysis.
+Job events are an SSE stream at `/api/events`. Blueprints and staged photos are served from
+`/files?path=` only when the path is inside the data dir's `images/` or `photos/`.
+
+The server listens on `127.0.0.1:7433` by default and has no auth of its own: run
+`tailscale serve --bg 7433` on the Mac and open `https://<mac>.<tailnet>.ts.net` on the phone.
+Tailscale supplies HTTPS (needed for "Add to Home Screen" niceties) and limits access to
+Alina's devices. `PARTGEIST_LISTEN=0.0.0.0:7433` exposes it on the LAN for anyone who prefers
+that and accepts the risk. Rejected: native iOS build (needs this server anyway, plus signing),
+cloud backend with the Claude API (changes the cost model, v1 non-goal), syncing the SQLite file
+through iCloud (corruption-prone, still no Claude on the phone).

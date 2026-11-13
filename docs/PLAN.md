@@ -7,7 +7,8 @@ tracks counts, builds, notes, and lets you chat about any item. Built to help a 
 learn the parts, not just store them.
 
 **Non-goals (v1).** Cloud sync, multi-user, auto-updater, barcode/datasheet scraping,
-semantic (embedding) search.
+semantic (embedding) search. (Phone access is in scope since M3, but as a thin client of the
+Mac, not as a second database: see "Phone" below.)
 
 ## Decisions (2026-11-12, with Alina)
 
@@ -20,6 +21,7 @@ semantic (embedding) search.
 | Language | Setting `en` / `he`: UI strings, RTL layout, and the language Claude writes prose in | Alina reads Hebrew; part numbers, pin names, units and category names stay English so dedup and search keep working. |
 | Item text style | Beginner prose: short paragraphs, professional terms explained once and marked `[[term]]`; the UI renders markers as hover-to-ask links into the item chat | Dense descriptions were hard for Alina to read; marked terms let her ask without typing. Old items are upgraded by a paid `rewrite` job, not a migration |
 | Models | Settings: `default` (CLI default) / sonnet / opus / haiku, per task | User's call; the CLI default respects their Claude Code config. |
+| Phone (2026-11-13) | The Mac app embeds a small HTTP server (`crates/server`, axum); the same Svelte UI runs in the phone's browser as a PWA, picks its transport at runtime (Tauri IPC inside the window, `fetch` + SSE in a browser), uploads camera photos to the Mac. Reached over Tailscale. | Claude Code CLI only runs on the Mac, so the Mac must stay the single brain and database. One DB on the Mac means no sync. A native iOS app would still need this server and adds signing/App Store cost. |
 
 ## Token-efficiency rules (critical)
 
@@ -57,7 +59,9 @@ tokens of SVG), ≈ $0.02 per chat turn, ≈ $0.02 per catalogue question.
 apps/desktop/src        Svelte 5 UI (routes: home search, category grid, item page, add flow,
                         builds, settings). Talks to Rust only via typed Tauri commands.
 apps/desktop/src-tauri  Thin Tauri shell: commands/*.rs map 1:1 to core services; emits
-                        `job-updated` events.
+                        `job-updated` events; starts the HTTP server for phones.
+crates/server           partgeist-server: axum HTTP mirror of the commands (`POST /api/call/<name>`),
+                        photo upload, SSE job events, blueprint/photo file serving, embedded UI.
 crates/core             partgeist-core: SQLite (rusqlite, FTS5), photo staging + SVG blueprints,
                         Claude runner (subprocess), durable job queue, catalogue services.
 crates/cli              partgeist: dev CLI (analyze / sketch / chat / ask / search) for testing without GUI.
@@ -91,5 +95,14 @@ grid for categories; item page with blueprint, card, notes, deep dive, chat draw
 - **M2 (PR #2)** — streaming chat, "Ask the catalogue", image-as-content-block input, category
   management in the sidebar, extra photos per item, builds that take parts out of stock,
   JSON/CSV export, Sonnet default, tag-triggered release workflow, CLI `chat`/`ask`/`--save`.
+- **M3 — phone (2026-11-13, in progress)** — three PRs on top of each other:
+  1. `crates/server`: HTTP mirror of every command, multipart photo upload, SSE job events,
+     `/files` for blueprints and staged photos, embedded UI; started by the Tauri app and by
+     `partgeist serve`. Binds to `127.0.0.1:7433` (override `PARTGEIST_LISTEN`); Tailscale
+     Serve puts HTTPS and device identity in front of it.
+  2. UI transport chosen at runtime (Tauri IPC vs `fetch` + `EventSource`), web photo picker
+     that uploads, PWA manifest + iOS home-screen metadata, browser-safe settings page.
+  3. Phone layout: sidebar becomes a drawer under 720 px, single-column grids, camera button
+     (`capture="environment"`) on the Add page, touch-sized controls.
 - **Later** — code signing + updater (needs an Apple Developer certificate), datasheet links,
   iCloud/backup automation, semantic search if keyword + ask prove insufficient.

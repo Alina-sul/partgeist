@@ -8,6 +8,7 @@ import type {
   Build,
   BuildItem,
   BuildStatus,
+  BuildUsage,
   ExportFormat,
   JobDelta,
   Category,
@@ -22,11 +23,6 @@ import type {
   Settings,
   UsageTotals,
 } from "./types";
-
-export interface BuildUsage {
-  build: Build;
-  quantity: number;
-}
 
 // --- categories & browsing -------------------------------------------------------------
 export const listCategories = () => invoke<Category[]>("list_categories");

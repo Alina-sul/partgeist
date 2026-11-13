@@ -17,7 +17,8 @@ const USAGE: &str = "usage: partgeist [--data-dir DIR] <command>
   ask <question>               ask Claude across the whole catalogue
   search <query>               full-text search the catalogue
   categories                   print the category tree
-  usage                        print Claude cost/token totals";
+  usage                        print Claude cost/token totals
+  serve                        run the HTTP server for phones (PARTGEIST_LISTEN overrides the address)";
 
 pub fn run(args: &[String]) -> Result<()> {
     let (paths, rest) = parse_data_dir(args)?;
@@ -31,6 +32,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Some("search") => search(paths, &rest[1..]),
         Some("categories") => categories(paths),
         Some("usage") => usage(paths),
+        Some("serve") => serve(paths),
         _ => bail!("{USAGE}"),
     }
 }
@@ -196,5 +198,14 @@ fn categories(paths: Paths) -> Result<()> {
 fn usage(paths: Paths) -> Result<()> {
     let u = Partgeist::open_without_worker(paths)?.usage()?;
     println!("{} jobs, ${:.4}, {} in / {} out tokens", u.jobs, u.cost_usd, u.input_tokens, u.output_tokens);
+    Ok(())
+}
+
+/// Headless server with its own job worker: for a Mac that runs without the desktop app.
+fn serve(paths: Paths) -> Result<()> {
+    let hub = partgeist_server::EventHub::new();
+    let core = Arc::new(Partgeist::open(paths, hub.listeners())?);
+    let addr = partgeist_server::listen_addr().context("bad listen address")?;
+    partgeist_server::serve(core, hub, addr)?;
     Ok(())
 }

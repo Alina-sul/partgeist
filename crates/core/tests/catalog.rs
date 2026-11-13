@@ -148,7 +148,7 @@ fn builds_track_items() {
     let build = app.create_build("Atari punk console", "two 555s and a speaker").unwrap();
     app.set_build_item(&build.id, &item.id, 2).unwrap();
     assert_eq!(app.build_items(&build.id).unwrap()[0].quantity, 2);
-    assert_eq!(app.builds_using_item(&item.id).unwrap()[0].1, 2);
+    assert_eq!(app.builds_using_item(&item.id).unwrap()[0].quantity, 2);
     app.set_build_item(&build.id, &item.id, 0).unwrap();
     assert!(app.build_items(&build.id).unwrap().is_empty());
 }

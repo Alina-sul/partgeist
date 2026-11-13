@@ -144,6 +144,16 @@ pub struct BuildItem {
     pub quantity: i64,
 }
 
+/// A build that uses an item, with how many of it.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BuildUsage {
+    pub build: Build,
+    #[ts(type = "number")]
+    pub quantity: i64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
