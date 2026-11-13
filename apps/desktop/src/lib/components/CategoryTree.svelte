@@ -265,11 +265,10 @@
   }
   .name {
     flex: 1;
+    min-width: 0;
     text-decoration: none;
     color: inherit;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .n {
     color: var(--ink-3);

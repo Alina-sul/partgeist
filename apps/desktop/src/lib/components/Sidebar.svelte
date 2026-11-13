@@ -5,6 +5,46 @@
   import CategoryTree from "./CategoryTree.svelte";
 
   const name = $derived(router.current.name);
+
+  // Drag the inner edge to resize; the width is remembered per machine.
+  const KEY = "partgeist.sidebar.width";
+  const MIN = 180;
+  const MAX = 520;
+  const DEFAULT = 248;
+  function stored(): number {
+    try {
+      const n = Number(localStorage.getItem(KEY));
+      return n >= MIN && n <= MAX ? n : DEFAULT;
+    } catch {
+      return DEFAULT;
+    }
+  }
+  let width = $state(stored());
+  let dragging = $state(false);
+  // One source of truth: toasts and anything else offset by the sidebar read the same token.
+  $effect(() => document.documentElement.style.setProperty("--sidebar-w", `${width}px`));
+
+  function startResize(e: PointerEvent) {
+    const startX = e.clientX;
+    const startW = width;
+    const sign = i18n.dir === "rtl" ? -1 : 1;
+    dragging = true;
+    const move = (ev: PointerEvent) => {
+      width = Math.min(MAX, Math.max(MIN, startW + sign * (ev.clientX - startX)));
+    };
+    const stop = () => {
+      dragging = false;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      try {
+        localStorage.setItem(KEY, String(width));
+      } catch {
+        // Blocked storage: the width still holds for this session.
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+  }
 </script>
 
 <aside class="sidebar">
@@ -38,10 +78,20 @@
       <span class="label">{t(`theme.${theme.mode}`)}</span>
     </button>
   </nav>
+  <div
+    class="resizer"
+    class:dragging
+    role="separator"
+    aria-orientation="vertical"
+    aria-label={t("sidebar.resize")}
+    onpointerdown={startResize}
+    ondblclick={() => (width = DEFAULT)}
+  ></div>
 </aside>
 
 <style>
   .sidebar {
+    position: relative;
     width: var(--sidebar-w);
     flex-shrink: 0;
     height: 100%;
@@ -49,6 +99,20 @@
     flex-direction: column;
     background: var(--paper-2);
     border-inline-end: var(--border-soft);
+  }
+  .resizer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inset-inline-end: -3px;
+    width: 6px;
+    cursor: col-resize;
+    z-index: 5;
+  }
+  .resizer:hover,
+  .resizer.dragging {
+    background: var(--accent);
+    opacity: 0.5;
   }
   .drag {
     height: 38px;
