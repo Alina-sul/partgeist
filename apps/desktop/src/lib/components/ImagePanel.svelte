@@ -60,7 +60,10 @@
   :global(:root[data-theme="dark"]) .frame {
     background: #000;
   }
+  /* Absolute for the same WebKit reason as the card: a definite box, drawing centred. */
   .frame img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;
