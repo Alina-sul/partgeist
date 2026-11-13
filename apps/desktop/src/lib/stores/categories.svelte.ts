@@ -6,6 +6,7 @@ export interface CategoryOption {
   id: string;
   label: string;
   depth: number;
+  nameHe: string | null;
 }
 
 class CategoryStore {
@@ -37,7 +38,7 @@ class CategoryStore {
     const walk = (parent: string | null, depth: number, prefix: string) => {
       for (const c of this.list.filter((x) => x.parentId === parent)) {
         const label = prefix ? `${prefix} / ${c.name}` : c.name;
-        out.push({ id: c.id, label, depth });
+        out.push({ id: c.id, label, depth, nameHe: c.nameHe });
         walk(c.id, depth + 1, label);
       }
     };

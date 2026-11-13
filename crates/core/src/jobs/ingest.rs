@@ -19,6 +19,8 @@ struct RawAnalysis {
     #[serde(default)]
     part_number: Option<String>,
     category_path: Vec<String>,
+    #[serde(default)]
+    category_path_he: Vec<String>,
     description: String,
     #[serde(default)]
     used_for: Option<String>,
@@ -59,6 +61,7 @@ fn analysis(db: &Db, out: &CliOutput) -> Result<AnalysisProposal> {
         title: raw.title,
         part_number,
         category_path: raw.category_path,
+        category_path_he: raw.category_path_he,
         description: raw.description,
         used_for: raw.used_for.filter(|u| !u.trim().is_empty()),
         color: raw.color.as_deref().and_then(crate::color::normalise_hex),

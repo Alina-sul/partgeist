@@ -39,7 +39,9 @@
   let existing = $state<Item | null>(null);
   let forceNew = $state(false);
 
-  const suggestedPath = $derived(p.categoryPath.map(categoryLabel).join(" › "));
+  const suggestedPath = $derived(
+    p.categoryPath.map((n, i) => categoryLabel(n, p.categoryPathHe[i])).join(" › "),
+  );
   const matchId = p.existingItemId ?? p.localMatchId;
 
   $effect(() => {
@@ -51,7 +53,7 @@
 
   async function resolveCategory(): Promise<string | undefined> {
     if (categoryId) return categoryId;
-    const c = await run(categoryForPath(p.categoryPath));
+    const c = await run(categoryForPath(p.categoryPath, p.categoryPathHe));
     if (c) await categories.refresh();
     return c?.id;
   }

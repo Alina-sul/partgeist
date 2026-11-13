@@ -6,7 +6,7 @@ use partgeist_core::models::{
 };
 
 fn draft(app: &partgeist_core::Partgeist, title: &str) -> ItemDraft {
-    let cat = app.category_for_path(&["Electronics".into(), "Integrated Circuits".into()]).unwrap();
+    let cat = app.category_for_path(&["Electronics".into(), "Integrated Circuits".into()], &[]).unwrap();
     ItemDraft {
         title: title.into(),
         part_number: Some("NE555P".into()),
@@ -22,7 +22,7 @@ fn draft(app: &partgeist_core::Partgeist, title: &str) -> ItemDraft {
 fn starts_with_no_categories_and_grows_them_from_proposals() {
     let (_d, app) = common::app();
     assert!(app.categories().unwrap().is_empty());
-    let leaf = app.category_for_path(&["Electronics".into(), "Capacitors".into()]).unwrap();
+    let leaf = app.category_for_path(&["Electronics".into(), "Capacitors".into()], &[]).unwrap();
     assert_eq!(leaf.name, "Capacitors");
     assert_eq!(app.categories().unwrap().len(), 2);
 }
@@ -30,14 +30,14 @@ fn starts_with_no_categories_and_grows_them_from_proposals() {
 #[test]
 fn category_path_reuses_existing_and_creates_new_leaf() {
     let (_d, app) = common::app();
-    let leaf = app.category_for_path(&["Electronics".into(), "Integrated Circuits".into()]).unwrap();
+    let leaf = app.category_for_path(&["Electronics".into(), "Integrated Circuits".into()], &[]).unwrap();
     let before = app.categories().unwrap().len();
     assert_eq!(
-        app.category_for_path(&["Electronics".into(), "Integrated Circuits".into()]).unwrap().id,
+        app.category_for_path(&["Electronics".into(), "Integrated Circuits".into()], &[]).unwrap().id,
         leaf.id
     );
     assert_eq!(app.categories().unwrap().len(), before);
-    let new = app.category_for_path(&["Electronics".into(), "Weird Widgets".into()]).unwrap();
+    let new = app.category_for_path(&["Electronics".into(), "Weird Widgets".into()], &[]).unwrap();
     assert_ne!(new.id, leaf.id);
     assert_eq!(app.categories().unwrap().len(), before + 1);
     let trail = app.category_trail(&new.id).unwrap();
@@ -230,6 +230,7 @@ fn old_database_is_migrated() {
     assert_eq!(app.search("blinking").unwrap()[0].id, "i1", "search index rebuilt");
     let names: Vec<String> = app.categories().unwrap().into_iter().map(|c| c.name).collect();
     assert_eq!(names, vec!["Electronics", "Integrated Circuits"], "empty seeded categories removed");
+    assert!(app.categories().unwrap().iter().all(|c| c.name_he.is_none()), "v7 column added, empty");
 }
 
 #[test]
@@ -348,4 +349,47 @@ fn reidentify_queues_a_new_job_on_the_same_photos_with_the_note() {
     assert!(std::path::Path::new(&staged).exists(), "photos survive until the new job is resolved");
     let input: serde_json::Value = app.db().get_job_row(&again.id).unwrap().input;
     assert_eq!(input["correction"]["note"], "wrong colour");
+}
+
+#[test]
+fn category_paths_carry_hebrew_names_and_backfill_old_rows() {
+    let (_d, app) = common::app();
+    let old = app.db().insert_category(None, "Electronics", None).unwrap();
+    assert!(old.name_he.is_none());
+    let path = ["Electronics".to_string(), "Power Modules".to_string()];
+    let leaf = app.category_for_path(&path, &["אלקטרוניקה".into(), "מודולי כוח".into()]).unwrap();
+    assert_eq!(leaf.name, "Power Modules");
+    assert_eq!(leaf.name_he.as_deref(), Some("מודולי כוח"));
+    assert_eq!(app.db().get_category(&old.id).unwrap().name_he.as_deref(), Some("אלקטרוניקה"), "backfilled");
+    assert_eq!(
+        app.category_for_path(&path, &[]).unwrap().id,
+        leaf.id,
+        "same path without Hebrew reuses the node"
+    );
+
+    let mut s = app.settings().unwrap();
+    s.language = Language::He;
+    app.save_settings(&s).unwrap();
+    app.rename_category(&leaf.id, "ספקים").unwrap();
+    let renamed = app.db().get_category(&leaf.id).unwrap();
+    assert_eq!(renamed.name, "Power Modules", "the English key is untouched");
+    assert_eq!(renamed.name_he.as_deref(), Some("ספקים"), "Hebrew mode renames the label");
+}
+
+#[test]
+fn switching_language_queues_translations_for_every_item_that_lacks_one() {
+    let (_d, app) = common::app();
+    let a = app.db().insert_item(&draft(&app, "NE555 timer IC")).unwrap();
+    let b = app.db().insert_item(&draft(&app, "10 kΩ resistor")).unwrap();
+    assert!(app.request_missing_translations().unwrap().is_empty(), "same language: nothing to do");
+
+    let mut s = app.settings().unwrap();
+    s.language = Language::He;
+    app.save_settings(&s).unwrap();
+    let he = ItemText { title: "נגד".into(), description: "ד".into(), used_for: None };
+    app.db().set_translation(&b.id, Language::He, &he).unwrap();
+    let queued = app.request_missing_translations().unwrap();
+    assert_eq!(queued.len(), 1, "only the item without a cached Hebrew text");
+    assert_eq!(queued[0].item_id.as_deref(), Some(a.id.as_str()));
+    assert!(app.request_missing_translations().unwrap().is_empty(), "no duplicate while in flight");
 }

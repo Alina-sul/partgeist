@@ -72,11 +72,19 @@ fn error_results_and_garbage_are_errors() {
 #[test]
 fn analysis_prompt_is_compact_and_lists_catalogue() {
     let cats = vec![
-        Category { id: "r".into(), parent_id: None, name: "Electronics".into(), sort: 0, item_count: 0 },
+        Category {
+            id: "r".into(),
+            parent_id: None,
+            name: "Electronics".into(),
+            name_he: None,
+            sort: 0,
+            item_count: 0,
+        },
         Category {
             id: "c".into(),
             parent_id: Some("r".into()),
             name: "Resistors".into(),
+            name_he: None,
             sort: 0,
             item_count: 0,
         },

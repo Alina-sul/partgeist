@@ -46,6 +46,11 @@ pub fn request_translation(core: State<Core>, item_id: String) -> Result<Option<
 }
 
 #[tauri::command]
+pub fn request_missing_translations(core: State<Core>) -> Result<Vec<Job>, String> {
+    core.request_missing_translations().map_err(err)
+}
+
+#[tauri::command]
 pub fn request_rewrite(core: State<Core>, item_id: String) -> Result<Option<Job>, String> {
     core.request_rewrite(&item_id).map_err(err)
 }
@@ -56,6 +61,10 @@ pub fn ask_catalogue(core: State<Core>, question: String) -> Result<Job, String>
 }
 
 #[tauri::command]
-pub fn category_for_path(core: State<Core>, path: Vec<String>) -> Result<Category, String> {
-    core.category_for_path(&path).map_err(err)
+pub fn category_for_path(
+    core: State<Core>,
+    path: Vec<String>,
+    path_he: Vec<String>,
+) -> Result<Category, String> {
+    core.category_for_path(&path, &path_he).map_err(err)
 }

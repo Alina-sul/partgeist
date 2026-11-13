@@ -1,5 +1,6 @@
-import { getSettings, saveSettings } from "$lib/api";
+import { getSettings, requestMissingTranslations, saveSettings } from "$lib/api";
 import { categories } from "$lib/stores/categories.svelte";
+import { jobs } from "$lib/stores/jobs.svelte";
 import { run } from "$lib/stores/toast.svelte";
 import type { Language } from "$lib/types";
 import { en, type Key } from "./en";
@@ -36,6 +37,9 @@ class I18nStore {
     if (!saved) return;
     this.set(saved.language);
     await categories.refresh();
+    // Items written in the other language get translated now, not one by one on visit.
+    const queued = await run(requestMissingTranslations());
+    for (const j of queued ?? []) jobs.put(j);
   }
 
   t(key: Key, params?: Record<string, string | number>): string {

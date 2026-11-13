@@ -3,7 +3,14 @@
 export type Category = {
   id: string;
   parentId: string | null;
+  /**
+   * English name: the key used in prompts and for matching paths.
+   */
   name: string;
+  /**
+   * Hebrew display name, proposed by Claude or typed by the owner.
+   */
+  nameHe: string | null;
   sort: number;
   /**
    * Items directly in this category (not descendants).

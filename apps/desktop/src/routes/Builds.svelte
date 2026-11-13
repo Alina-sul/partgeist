@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createBuild, listBuilds } from "$lib/api";
   import { buildStatusLabel } from "$lib/format";
+  import { jobs } from "$lib/stores/jobs.svelte";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { href } from "$lib/router.svelte";
   import { run } from "$lib/stores/toast.svelte";
@@ -18,6 +19,7 @@
 
   $effect(() => {
     void i18n.lang;
+    void jobs.textVersion;
     ui.setCrumbs([{ id: "#/builds", name: t("builds.title") }]);
     void load();
   });

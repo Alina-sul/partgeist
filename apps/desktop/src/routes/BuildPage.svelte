@@ -11,6 +11,7 @@
   import Confirm from "$lib/components/Confirm.svelte";
   import Section from "$lib/components/Section.svelte";
   import { buildStatusLabel } from "$lib/format";
+  import { jobs } from "$lib/stores/jobs.svelte";
   import { i18n, t } from "$lib/i18n/index.svelte";
 
   import { href, navigate, router } from "$lib/router.svelte";
@@ -48,6 +49,7 @@
   $effect(() => {
     void id;
     void i18n.lang;
+    void jobs.textVersion;
     void load();
   });
 
