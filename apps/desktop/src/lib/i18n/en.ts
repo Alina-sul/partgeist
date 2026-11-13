@@ -17,6 +17,7 @@ export const en = {
   "common.no": "no",
 
   "sidebar.addPart": "+ Add part",
+  "sidebar.resize": "resize sidebar",
   "sidebar.builds": "Builds",
   "sidebar.settings": "Settings",
   "sidebar.theme": "Theme",

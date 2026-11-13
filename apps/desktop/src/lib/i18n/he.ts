@@ -19,6 +19,7 @@ export const he: Record<Key, string> = {
   "common.no": "לא",
 
   "sidebar.addPart": "+ הוספת רכיב",
+  "sidebar.resize": "שינוי רוחב התפריט",
   "sidebar.builds": "פרויקטים",
   "sidebar.settings": "הגדרות",
   "sidebar.theme": "ערכת נושא",
